@@ -775,7 +775,7 @@
        ===================================================================== */
     .league-grid {
       grid-column: 1 / -1;
-      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 12px; align-items: stretch;
     }
     .league-grid > .card { display: flex; flex-direction: column; min-width: 0; }
@@ -784,31 +784,7 @@
     /* Ten fixed rows: each card is as tall as its list, not as tall as the
        band, so the three of them end level without padding out the space. */
     .league-grid .zone-rows { flex: 0 0 auto; overflow: visible; }
-    /* The index list takes the height the two bar lists set, so its last bar
-       sits on the card's base instead of leaving a gap under it. */
-    .league-grid .bar-rows {
-      flex: 1 1 auto; min-height: 0; gap: 0; justify-content: space-between;
-    }
     .league-grid .zone-row { padding: 2px 7px; }
-    .league-grid .threat-key { gap: 10px; flex-wrap: wrap; }
-    /* The score needs one plain sentence, not a key, so the note sits under
-       the rows as small print. */
-    .index-note {
-      flex: 0 0 auto; margin: 7px 0 0; padding: 6px 7px 0;
-      border-top: 1px solid var(--border);
-      font-size: 10.5px; line-height: 1.4; font-weight: 500; color: var(--text-3);
-    }
-    .index-row {
-      display: grid; grid-template-columns: minmax(84px, 46%) 1fr auto;
-      align-items: center; gap: 10px; width: 100%;
-      padding: 2px 7px; border: 0; border-radius: 7px;
-      background: transparent; cursor: pointer; text-align: left;
-      transition: background .14s;
-    }
-    .index-row:hover { background: var(--surface-2); }
-    .index-row.is-selected { background: var(--accent-soft); }
-    .index-row.is-selected .bar-label { color: var(--accent); }
-    .index-row .bar-fill { background: var(--danger); }
     @media (max-width: 1023px) {
       .league-grid { grid-template-columns: 1fr; }
     }
@@ -1964,8 +1940,8 @@
           </section>
         </div>
 
-        <!-- Row three: the state league — busiest ten, quietest ten, and the
-             combined threat score that ties the two measures together -->
+        <!-- Row three: the state league — the ten most severe states and the
+             ten quietest, both ranked on incidents and deaths -->
         <div class="league-grid">
           <section class="card">
             <div class="card-head">
@@ -1989,23 +1965,6 @@
               <span title="Fatality bars share one scale across both cards"><i class="k-fat"></i>Fatalities</span>
             </div>
             <div class="zone-rows" id="leagueFewest"></div>
-          </section>
-
-          <section class="card">
-            <div class="card-head">
-              <h2 class="card-title">Threat level</h2>
-              <span class="card-hint">0–100, as on the map tooltip</span>
-            </div>
-            <div class="zone-key threat-key">
-              <span><i style="background:#34D399"></i>Low</span>
-              <span><i style="background:#FBBF24"></i>Moderate</span>
-              <span><i style="background:#FB8C4A"></i>High</span>
-              <span><i style="background:#FB5C77"></i>Severe</span>
-            </div>
-            <div class="bar-rows" id="leagueIndex"></div>
-            <p class="index-note">Half the score is how many incidents a state recorded, half is how many
-              people died. Each half is measured against the busiest state for that measure in this
-              comparison, so a state that leads both scores 100. The map tooltip prints the same score.</p>
           </section>
         </div>
       </div>
@@ -4043,6 +4002,19 @@
             fatalities: zoneSum(agg.stateFatalities, z)
           }));
 
+      // Zones are ranked, not listed alphabetically: highest severity first.
+      // Severity is the same half-incidents, half-deaths score the map tooltip
+      // prints, each half scaled to the busiest zone here.
+      if (!byDistrict) {
+        const maxI = Math.max(1, ...rows.map(r => r.incidents));
+        const maxF = Math.max(1, ...rows.map(r => r.fatalities));
+        rows.sort((a, b) =>
+          threatScore(b.incidents, b.fatalities, maxI, maxF) -
+          threatScore(a.incidents, a.fatalities, maxI, maxF) ||
+          b.fatalities - a.fatalities ||
+          b.incidents - a.incidents);
+      }
+
       const title = document.getElementById('zone-card-title');
       if (title) {
         title.textContent = byDistrict
@@ -4117,8 +4089,7 @@
     function renderLeague() {
       const mostHost = document.getElementById('leagueMost');
       const fewHost = document.getElementById('leagueFewest');
-      const idxHost = document.getElementById('leagueIndex');
-      if (!mostHost || !fewHost || !idxHost) return;
+      if (!mostHost || !fewHost) return;
 
       const agg = aggOf(['state']);
       // `filters.states` is the slicer's list; an empty array means "No
@@ -4148,14 +4119,13 @@
       const mostHint = document.getElementById('leagueMostHint');
       const fewHint = document.getElementById('leagueFewestHint');
       if (!rows.length) {
-        [mostHost, fewHost, idxHost].forEach(h => {
+        [mostHost, fewHost].forEach(h => {
           h.innerHTML = '<p class="rows-empty">No records for this selection</p>';
         });
         if (mostHint) mostHint.textContent = 'No states';
         if (fewHint) fewHint.textContent = 'No states';
         mostHost.onclick = null;
         fewHost.onclick = null;
-        idxHost.onclick = null;
         return;
       }
 
@@ -4185,8 +4155,15 @@
         '</button>';
       };
 
+      // The top list is ranked by severity, not by incident count alone: the
+      // same half-incidents, half-deaths score the geopolitical card and the
+      // map tooltip use, scaled to this comparison. Incidents then deaths
+      // break a tie, so the order is stable.
+      const scale = threatScale(agg);
+      const scoreOf = r => threatScore(r.inc, r.fat, scale.inc, scale.fat);
       const busy = rows.slice()
-        .sort((a, b) => b.inc - a.inc || b.fat - a.fat || a.label.localeCompare(b.label))
+        .sort((a, b) => scoreOf(b) - scoreOf(a) || b.inc - a.inc || b.fat - a.fat ||
+          a.label.localeCompare(b.label))
         .slice(0, 10);
       const quiet = rows.slice()
         .sort((a, b) => a.inc - b.inc || a.fat - b.fat || a.label.localeCompare(b.label))
@@ -4204,41 +4181,12 @@
       if (mostHint) mostHint.textContent = hintFor(busy, 'Top 10');
       if (fewHint) fewHint.textContent = hintFor(quiet, 'Bottom 10');
 
-      // The threat score is the one the map tooltip prints: half from
-      // incidents, half from deaths, both against `threatScale()` — the
-      // states in this comparison, ignoring a picked state. Sharing the
-      // helper keeps the card and the tooltip on the same number.
-      const scale = threatScale(agg);
-      const threat = rows
-        .map(r => {
-          const score = threatScore(r.inc, r.fat, scale.inc, scale.fat);
-          return {
-            state: r.state, label: r.label, inc: r.inc, fat: r.fat,
-            score, band: threatBand(score)
-          };
-        })
-        .sort((a, b) => b.score - a.score || b.inc - a.inc || b.fat - a.fat ||
-          a.label.localeCompare(b.label))
-        .slice(0, 10);
-
-      idxHost.innerHTML = threat.map(r =>
-        '<button class="index-row' + (sel.state === r.state ? ' is-selected' : '') + '"' +
-          ' data-key="' + escAttr(r.state) + '"' +
-          ' title="' + escAttr(r.label + ' · ' + r.band.label + ' · threat ' + r.score +
-            '/100 · ' + r.inc + ' incidents · ' + r.fat + ' deaths') + '">' +
-          '<span class="bar-label">' + escHtml(r.label) + '</span>' +
-          '<span class="bar-track"><span class="bar-fill" style="width:' +
-            width(r.score, 100) + ';background:' + r.band.color + '"></span></span>' +
-          '<span class="bar-value">' + r.score + '</span>' +
-        '</button>').join('');
-
       const pick = e => {
         const el = e.target.closest('[data-key]');
         if (el && el.dataset.key) setSel('state', el.dataset.key);
       };
       mostHost.onclick = pick;
       fewHost.onclick = pick;
-      idxHost.onclick = pick;
     }
 
     // The actor card cycles Victims / Perpetrators / Forms. All three read the
