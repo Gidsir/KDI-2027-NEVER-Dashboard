@@ -51,6 +51,6 @@ not findings; recorded zero counts do not establish an absence of violence.
 - The dashboard follows a light/dark theme from the user's system preference.
 - Filters, chart picks and the state drill-down share one cross-filter state;
   removing a chip or pressing **Clear all** resets the view.
-- The threat score shown on the map tooltip and in the overview league is one
-  shared calculation: half incidents, half deaths, scaled to the current
-  comparison.
+- The map tooltip prints a threat score: half incidents, half deaths, scaled
+  to the current comparison. The most-severe ten states and the geopolitical
+  zone card are ranked on the same score.
