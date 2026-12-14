@@ -478,30 +478,52 @@
     /* Permanent labels */
     .leaflet-tooltip.state-label,
     .leaflet-tooltip.lga-label {
-      background: transparent; border: none; box-shadow: none; padding: 0;
+      /* Leaflet sets 12px "Helvetica Neue" on .leaflet-container, so `inherit`
+         still lands on Arial — the one place on the page that is not Public
+         Sans. Named here for the same reason body names it. 700 is a real
+         face; the faked 800/900 was smearing the stems at this size. */
+      font-family: 'Public Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+      font-weight: 700;
+      /* A plate gives the text a flat ground, so it never fights a pale
+         polygon; without it the only defence was a wide black glow. */
+      background: rgba(6, 14, 24, .62);
+      border: none; box-shadow: none; padding: 1px 5px 2px; border-radius: 4px;
       text-align: center; white-space: nowrap; pointer-events: none;
-      font-weight: 800; line-height: 1.25;
+      line-height: 1.25;
       color: #F8FAFC;
-      text-shadow: 0 1px 3px rgba(0,0,0,.95), 0 0 6px rgba(0,0,0,.85);
+      /* A 1px edge only: at this size the old 6-9px glow was wider than the
+         glyphs, which is what read as out of focus. */
+      text-shadow: 0 1px 1px rgba(0,0,0,.85);
     }
     .leaflet-tooltip.state-label {
-      font-size: 9.5px; line-height: 1.15;
-      text-shadow: 0 1px 3px rgba(0,0,0,.98), 0 0 9px rgba(0,0,0,.92);
+      font-size: 10.5px; line-height: 1.15;
+      /* No plate behind the state name and count: the text sits straight on
+         the map. The text-shadow alone keeps it readable. */
+      background: transparent; padding: 0;
     }
     /* Districts tile the map tightly, so a bare name sits on top of the
        boundary lines and reads as part of the clutter. A faint plate gives
        each name its own space without hiding the polygon under it. */
     .leaflet-tooltip.lga-label {
-      font-size: 9px; padding: 1px 4px; border-radius: 4px;
-      background: rgba(8, 14, 26, .6);
+      font-size: 9.5px; padding: 1px 4px; border-radius: 4px;
+      background: rgba(8, 14, 26, .66);
     }
     .leaflet-tooltip.state-label::before,
     .leaflet-tooltip.lga-label::before { display: none; }
-    /* The count reads as a second line of the name: same colour, same size. */
+    /* The count is the second line of the name, but a size down and lighter, so
+       the two parts read as one label instead of a wall of equal-weight text.
+       Tabular figures hold the digits steady as counts change. */
     .state-label .cnt, .lga-label .cnt {
-      display: block; color: inherit; font-weight: inherit; font-size: inherit;
+      display: block; color: #E2E8F0; font-weight: 600;
+      font-size: .9em; line-height: 1.05; letter-spacing: .01em;
+      font-variant-numeric: tabular-nums;
     }
-    .state-label .cnt.zero, .lga-label .cnt.zero { color: inherit; opacity: .7; }    .leaflet-container .state-shape { cursor: pointer; }
+    /* Opaque and quiet, not half transparent: opacity over a pale polygon read
+       as smudged rather than merely dim. */
+    .state-label .cnt.zero, .lga-label .cnt.zero { color: #B6C2D2; }
+    /* `bolder` inside a 700 parent resolves to 900, which Arial cannot draw. */
+    .state-label b, .lga-label b { font-weight: 700; }
+    .leaflet-container .state-shape { cursor: pointer; }
     .leaflet-container .lga-shape { cursor: pointer; }
     .leaflet-tooltip.lga-tip { width: 200px; }
 
@@ -1702,7 +1724,7 @@
         <img src="kimpact-logo.jpg" alt="Kimpact Development Initiative" class="brand-logo"
              onerror="this.onerror=null;this.classList.add('logo-missing');">
         <div class="brand-copy">
-          <strong>2027 National NEVER Dashboard</strong>
+          <strong>2027 Election Violence Tracker</strong>
           <span>Electoral and Non-electoral Violence Tracking</span>
         </div>
       </div>
@@ -1710,21 +1732,7 @@
       <div class="header-right">
         <nav class="tabs" aria-label="Dashboard pages">
           <button class="tab is-active" id="tab-overview" onclick="switchTab('overview')">Overview</button>
-          <div class="tab-menu" id="analysis-menu">
-            <button class="tab tab-caret" id="tab-analysis" aria-haspopup="menu"
-                    aria-expanded="false" aria-controls="analysis-pages"
-                    onclick="toggleAnalysisMenu(event)">Analysis <span class="caret" aria-hidden="true">&#9662;</span></button>
-            <div class="tab-menu-list" id="analysis-pages" role="menu" aria-label="Analysis pages">
-              <button type="button" role="menuitem" class="tab-menu-item is-current"
-                      data-chapter="chapter-tension" onclick="openChapter('chapter-tension')">01 &middot; Early warning signals</button>
-              <button type="button" role="menuitem" class="tab-menu-item"
-                      data-chapter="chapter-actors" onclick="openChapter('chapter-actors')">02 &middot; Actor&ndash;action dynamics by state</button>
-              <button type="button" role="menuitem" class="tab-menu-item"
-                      data-chapter="chapter-compare" onclick="openChapter('chapter-compare')">03 &middot; All state comparison</button>
-              <button type="button" role="menuitem" class="tab-menu-item"
-                      data-chapter="chapter-money" onclick="openChapter('chapter-money')">04 &middot; Political parties: campaign spend and allegations of violence</button>
-            </div>
-          </div>
+          <!-- The Analysis tab is hidden: this build shows the Overview page only. -->
         </nav>
 
         <button class="theme-toggle" id="theme-toggle" type="button" onclick="toggleTheme()"
@@ -1748,7 +1756,7 @@
           <label for="slicer-category">Violence category</label>
           <select id="slicer-category" class="slicer-select" onchange="setFilter('category', this.value)">
             <option value="all">All incidents</option>
-            <option value="Electoral Violence">Electoral violence</option>
+            <option value="Electoral Violence" selected>Electoral violence</option>
             <option value="Non-electoral Violence">Non-electoral violence</option>
           </select>
         </div>
@@ -1758,7 +1766,7 @@
           <select id="slicer-cycle" class="slicer-select" onchange="setFilter('cycle', this.value)">
             <option value="all">All cycles</option>
             <option value="Off-cycle Election">Off-cycle election</option>
-            <option value="General Election">General election</option>
+            <option value="General Election" selected>General election</option>
           </select>
         </div>
 
@@ -2721,8 +2729,8 @@
 
     let rawRows = [];            // normalised rows kept for re-aggregation
     const filters = {            // slicer selections, combined with AND
-      category: 'all',
-      cycle: 'all',
+      category: 'Electoral Violence',   // default view: electoral violence only
+      cycle: 'General Election',        // default view: general election only
       periods: null,             // multi-select periods; null = every period
       year: 'all',               // calendar year of the incident date
       dateFrom: null,            // Date or null - lower bound, inclusive
