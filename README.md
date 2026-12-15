@@ -52,5 +52,6 @@ not findings; recorded zero counts do not establish an absence of violence.
 - Filters, chart picks and the state drill-down share one cross-filter state;
   removing a chip or pressing **Clear all** resets the view.
 - The map tooltip prints a threat score: half incidents, half deaths, scaled
-  to the current comparison. The most-severe ten states and the geopolitical
-  zone card are ranked on the same score.
+  to the current comparison. States are coloured on that same score (red is
+  high, green is low), and the most-severe ten states and the geopolitical
+  zone card are ranked on it.

@@ -616,7 +616,7 @@
     .overview-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
     @media (min-width: 1024px) {
       .overview-grid {
-        grid-template-columns: minmax(0, 1.7fr) minmax(330px, 1fr);
+        grid-template-columns: minmax(0, 1.3fr) minmax(400px, 1fr);
         align-items: stretch;
       }
     }
@@ -651,7 +651,6 @@
       border-radius: 0;
     }
     .hero .map-error { margin: 0 10px; }
-
     /* Floating legend, mirroring the choropleth breaks */
     .map-legend {
       position: absolute; left: 16px; bottom: 14px; z-index: 800;
@@ -682,24 +681,28 @@
     .legend-nodata { white-space: nowrap; }
     @media (max-width: 640px) { .legend-bar { height: 64px; } }
 
-    /* Second row: a narrow states panel beside a wide trend panel */
-    .lower-grid {
-      grid-column: 1 / -1;
-      display: grid; grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.55fr);
-      gap: 12px; align-items: stretch;
+    /* One card, four toggles: the month trend or one of the actor lists */
+    .actor-card { min-width: 0; }
+    .actor-card .seg { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; padding: 3px; }
+    .actor-card .seg-btn { padding: 7px 4px; font-size: 11px; white-space: nowrap; }
+    .actor-card .bar-rows { gap: 0; }
+    .actor-card .bar-row { padding: 4px 5px; }
+    .actor-card.is-trend .rows-head,
+    .actor-card.is-trend > .bar-rows { display: none; }
+    .actor-card:not(.is-trend) .actor-trend { display: none; }
+    .actor-trend {
+      min-width: 0; display: flex; flex-direction: column;
     }
-    /* Both panels share the row height: the taller list sets it and the trend
-       plot grows into the rest, so the two cards always end level. */
-    .lower-grid > .card { display: flex; flex-direction: column; }
-    /* The canvas is taken out of flow so the plot area is sized by CSS only;
-       otherwise the canvas' own pixel height keeps the box from filling up. */
-    /* The plot needs a floor of its own: sized only by the zone list beside
-       it, the row left a ~162px strip between 901px and 1023px. */
-    .lower-grid .trend-box {
-      height: auto; flex: 1 1 0%; position: relative;
-      min-height: clamp(220px, 28vh, 340px);
+    .actor-card.is-trend .actor-trend { flex: 1 1 auto; min-height: 0; }
+    .actor-trend .card-head { margin-bottom: 2px; }
+    .actor-trend .trend-box {
+      flex: 1 1 0%; height: auto; margin-top: 0; position: relative;
+      min-height: clamp(140px, 18vh, 240px);
     }
-    .lower-grid .trend-box canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; }
+    .actor-trend .trend-box canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; }
+    @media (max-width: 640px) {
+      .actor-trend .trend-box { min-height: 180px; }
+    }
     .lower-grid .bar-fill { background: linear-gradient(90deg, var(--accent), var(--indigo)); }
 
     /* Zone panel: each row carries both measures, one bar each */
@@ -752,21 +755,11 @@
     @media (max-width: 900px) {
       .lower-grid { grid-template-columns: 1fr; }
       .lower-grid > .card { display: block; }
-      .lower-grid .trend-box { flex: none; height: 200px; min-height: 0; }
     }
-    @media (max-width: 640px) {
-      .lower-grid .trend-box { height: 180px; }
-    }
-    /* 901–1023px sits between the stacked layout and the one-screen layout and
-       never enters one-screen, so the plot can stand tall there instead of
-       taking whatever the zone list leaves. */
     @media (min-width: 901px) and (max-width: 1023px) {
-      .lower-grid .trend-box { min-height: clamp(260px, 34vh, 340px); }
       .hero #map { max-height: 500px; }
     }
-    /* A wide but short window is outside one-screen too, and had the same gap. */
     @media (min-width: 901px) and (max-height: 639px) {
-      .lower-grid .trend-box { min-height: clamp(240px, 34vh, 320px); }
       .hero #map { max-height: 470px; }
     }
 
@@ -775,14 +768,12 @@
        ===================================================================== */
     .league-grid {
       grid-column: 1 / -1;
-      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 12px; align-items: stretch;
     }
     .league-grid > .card { display: flex; flex-direction: column; min-width: 0; }
     .league-grid .card-head { margin-bottom: 2px; }
     .league-grid .zone-key { margin-bottom: 5px; }
-    /* Ten fixed rows: each card is as tall as its list, not as tall as the
-       band, so the three of them end level without padding out the space. */
     .league-grid .zone-rows { flex: 0 0 auto; overflow: visible; }
     .league-grid .zone-row { padding: 2px 7px; }
     @media (max-width: 1023px) {
@@ -836,6 +827,9 @@
        INSIGHT COLUMN
        ===================================================================== */
     .insight { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+
+    /* Report summary strip above the map */
+    .report-summary { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 
     /* The rail runs level with the bottom of the map: the actor card absorbs
        the slack and its rows share that height evenly, however many survive
@@ -1449,7 +1443,7 @@
          of crushing ten rows into the sliver that was left. */
       .overview-grid {
         height: auto;
-        grid-template-rows: clamp(340px, 50vh, 560px) clamp(330px, 46vh, 500px) auto;
+        grid-template-rows: clamp(360px, 60vh, 640px) auto;
         align-content: start;
       }
       .hero { display: flex; flex-direction: column; min-height: 0; }
@@ -1855,9 +1849,9 @@
             <div id="map"></div>
             <button id="map-back" onclick="zoomOut()" title="Return to the national view (Esc)">&#8592; NIGERIA</button>
             <div class="map-legend" aria-hidden="true">
-              <span class="legend-title">Incidents</span>
+              <span class="legend-title" id="legend-title">Severity</span>
               <span class="legend-scale">
-                <span class="legend-edge" id="legend-max">0</span>
+                <span class="legend-edge" id="legend-max">100</span>
                 <span class="legend-bar"></span>
                 <span class="legend-edge">0</span>
               </span>
@@ -1869,56 +1863,66 @@
           </div>
         </section>
 
-        <!-- Insight summary -->
+        <!-- Right rail: report summary on top, then the trend/actor card -->
         <aside class="insight">
-          <div class="insight-head">
-            <h2 class="insight-title">Report summary</h2>
-            <span class="muted" id="kpi-scope"></span>
+          <div class="report-summary">
+            <div class="insight-head">
+              <h2 class="insight-title">Report summary</h2>
+              <span class="muted" id="kpi-scope"></span>
+            </div>
+
+            <div id="kpi-slot-overview">
+              <section id="kpi-strip">
+                <div class="kpi-grid">
+                  <article class="kpi">
+                    <p class="kpi-value" id="kpi-incidents">—</p>
+                    <p class="kpi-label">Incidents</p>
+                    <p class="kpi-sub" id="kpi-incidents-sub">Recorded incidents</p>
+                  </article>
+                  <article class="kpi is-danger">
+                    <p class="kpi-value" id="kpi-fatalities">—</p>
+                    <p class="kpi-label">Fatalities</p>
+                    <p class="kpi-sub" id="kpi-fatalities-sub">Deaths recorded</p>
+                  </article>
+                  <article class="kpi is-ok">
+                    <p class="kpi-value" id="kpi-areas">—</p>
+                    <p class="kpi-label" id="kpi-areas-label">States affected</p>
+                    <p class="kpi-sub" id="kpi-areas-sub">With incidents</p>
+                  </article>
+                </div>
+                <p class="kpi-sub" style="margin-top:8px">
+                  Active epicenter: <strong id="kpi-epicenter" style="color:var(--text)">—</strong>
+                  <span id="kpi-epicenter-sub" style="display:block;font-weight:600"></span>
+                </p>
+              </section>
+            </div>
           </div>
 
-          <div id="kpi-slot-overview">
-            <section id="kpi-strip">
-              <div class="kpi-grid">
-                <article class="kpi">
-                  <p class="kpi-value" id="kpi-incidents">—</p>
-                  <p class="kpi-label">Incidents</p>
-                  <p class="kpi-sub" id="kpi-incidents-sub">Recorded incidents</p>
-                </article>
-                <article class="kpi is-danger">
-                  <p class="kpi-value" id="kpi-fatalities">—</p>
-                  <p class="kpi-label">Fatalities</p>
-                  <p class="kpi-sub" id="kpi-fatalities-sub">Deaths recorded</p>
-                </article>
-                <article class="kpi is-ok">
-                  <p class="kpi-value" id="kpi-areas">—</p>
-                  <p class="kpi-label" id="kpi-areas-label">States affected</p>
-                  <p class="kpi-sub" id="kpi-areas-sub">With incidents</p>
-                </article>
-              </div>
-              <p class="kpi-sub" style="margin-top:8px">
-                Active epicenter: <strong id="kpi-epicenter" style="color:var(--text)">—</strong>
-                <span id="kpi-epicenter-sub" style="display:block;font-weight:600"></span>
-              </p>
-            </section>
-          </div>
-
-          <section class="card">
-            <div class="seg" role="tablist" aria-label="Actor categories">
-              <button class="seg-btn is-active" data-actors="victim" onclick="setActorTab('victim')" role="tab" aria-selected="true">Victims</button>
-              <button class="seg-btn" data-actors="perp" onclick="setActorTab('perp')" role="tab" aria-selected="false">Perpetrators</button>
+          <section class="card actor-card is-trend">
+            <div class="seg" role="tablist" aria-label="Trend or actor categories">
+              <button class="seg-btn is-active" data-actors="trend" onclick="setActorTab('trend')" role="tab" aria-selected="true">Trend</button>
               <button class="seg-btn" data-actors="form" onclick="setActorTab('form')" role="tab" aria-selected="false">Forms</button>
+              <button class="seg-btn" data-actors="perp" onclick="setActorTab('perp')" role="tab" aria-selected="false">Perpetrators</button>
+              <button class="seg-btn" data-actors="victim" onclick="setActorTab('victim')" role="tab" aria-selected="false">Victims</button>
             </div>
             <div class="rows-head">
-              <span id="actor-label">Victim categories</span>
+              <span id="actor-label">Form of violence</span>
               <span>Share</span>
             </div>
             <div class="bar-rows" id="actorRows"></div>
+            <div class="actor-trend">
+              <div class="card-head">
+                <h2 class="card-title">Incidents per month</h2>
+                <span class="card-hint" id="trend-peak"></span>
+              </div>
+              <div class="trend-legend" id="trendLegend"></div>
+              <div class="trend-box"><canvas id="trendChart"></canvas></div>
+            </div>
           </section>
-
         </aside>
 
-        <!-- Row two: a narrow states panel beside a wide trend panel -->
-        <div class="lower-grid">
+        <!-- Charts below the map: zones and the two state leagues -->
+        <div class="league-grid">
           <section class="card">
             <div class="card-head">
               <h2 class="card-title" id="zone-card-title">Incidents &amp; fatalities by geopolitical zone</h2>
@@ -1930,22 +1934,9 @@
             <div class="zone-rows" id="zoneRows"></div>
           </section>
 
-          <section class="card chart-card">
-            <div class="card-head">
-              <h2 class="card-title">Incidents per month</h2>
-              <span class="card-hint" id="trend-peak"></span>
-            </div>
-            <div class="trend-legend" id="trendLegend"></div>
-            <div class="trend-box"><canvas id="trendChart"></canvas></div>
-          </section>
-        </div>
-
-        <!-- Row three: the state league — the ten most severe states and the
-             ten quietest, both ranked on incidents and deaths -->
-        <div class="league-grid">
           <section class="card">
             <div class="card-head">
-              <h2 class="card-title">Most incidents</h2>
+              <h2 class="card-title">Top 10 states with highest incident Severity</h2>
               <span class="card-hint" id="leagueMostHint">Top 10 · shared scale</span>
             </div>
             <div class="zone-key">
@@ -1957,7 +1948,7 @@
 
           <section class="card">
             <div class="card-head">
-              <h2 class="card-title">Fewest incidents</h2>
+              <h2 class="card-title">Top 10 states with the lowest incident severity</h2>
               <span class="card-hint" id="leagueFewestHint">Bottom 10 · shared scale</span>
             </div>
             <div class="zone-key">
@@ -2963,7 +2954,6 @@
       [0.70, [234, 88, 12]],   // orange
       [1.00, [225, 29, 72]]    // crimson
     ];
-    let stateValueMax = 0;   // largest state count in the current view
     let lgaValueMax = 0;     // largest LGA count, while drilled
 
     // One reusable hover card for the states; its content is rebuilt on each
@@ -2998,10 +2988,26 @@
       const el = document.getElementById('legend-max');
       if (el) el.textContent = (v || 0).toLocaleString();
     }
+    function setLegendTitle(t) {
+      const el = document.getElementById('legend-title');
+      if (el) el.textContent = t;
+    }
 
-    function getColor(d) {
-      if (!d) return '#1E293B';
-      return rampColor(d / (stateValueMax || 1));
+    // The state fill shows severity, not the raw count: the same 0–100 score
+    // the hover card prints (half incidents, half deaths, each against the
+    // busiest state in the current selection). A state with no records keeps
+    // the "No data" grey.
+    function stateScore(name) {
+      const d = mapData();
+      const inc = d.stateIncidents[name] || 0;
+      const fat = d.stateFatalities[name] || 0;
+      if (!inc && !fat) return 0;
+      const scale = threatScale();
+      return threatScore(inc, fat, scale.inc, scale.fat);
+    }
+    function getColor(score) {
+      if (!score) return '#1E293B';
+      return rampColor(score / 100);
     }
 
     // ============================================================
@@ -3090,10 +3096,9 @@
         geoLayer = L.geoJson(data, {
           className: 'state-shape',
           style: f => {
-            stateValueMax = stateValueMax || maxOf(mapData().stateIncidents);
             const name = canonicalState(f.properties.shapeName);
             return {
-              fillColor: getColor(mapData().stateIncidents[name] || 0),
+              fillColor: getColor(stateScore(name)),
               weight: 1.5,
               color: '#FFFFFF',
               fillOpacity: 0.80
@@ -3426,17 +3431,16 @@
              (targets ? '<div class="tip-line"><span>Targets</span><em>' + escHtml(targets) + '</em></div>' : '');
     }
 
-    // Restyle the choropleth in place whenever data or the slicer changes.
     function refreshMap() {
       if (geoLayer) {
-        // Rescale first: the ramp spans the largest count in the current view.
-        stateValueMax = maxOf(mapData().stateIncidents);
-        setLegendMax(stateValueMax);
+        // The state ramp runs over the 0–100 severity score, so the key reads
+        // 100 at the red end and 0 at the green end, as the hover card does.
+        setLegendTitle('Severity');
+        setLegendMax(100);
         geoLayer.eachLayer(layer => {
           const name = canonicalState(layer.feature.properties.shapeName);
-          const count = mapData().stateIncidents[name] || 0;
           layer.setStyle({
-            fillColor: getColor(count),
+            fillColor: getColor(stateScore(name)),
             weight: 1.5,
             color: '#FFFFFF',
             fillOpacity: 0.80
@@ -3824,6 +3828,7 @@
               });
             }
           }).addTo(map);
+          setLegendTitle('Incidents');
           setLegendMax(lgaValueMax);
 
           // State border on top of the fills, so the outline still reads.
@@ -3871,7 +3876,8 @@
       document.getElementById('map-back').classList.remove('on');
       document.getElementById('map-title').textContent = 'Nigeria State Violence Choropleth';
       lgaValueMax = 0;
-      setLegendMax(stateValueMax);
+      setLegendTitle('Severity');
+      setLegendMax(100);
     }
 
     function zoomOut() {
@@ -3895,6 +3901,7 @@
       if (!lgaLayer || !drilledState) return;
       const state = drilledState;
       lgaValueMax = maxOf(mapData().lgaIncidents);
+      setLegendTitle('Incidents');
       setLegendMax(lgaValueMax);
       lgaLayer.eachLayer(layer => {
         const name = layer.feature.properties.shapeName;
@@ -3922,7 +3929,7 @@
     // at this size, keyboard-focusable, and it re-colours with the theme for
     // free because it is styled from the same tokens.
     let trendMonthKeys = [];
-    let actorTab = 'victim';
+    let actorTab = 'trend';
 
     // Full year: the axis, the tooltip title and the peak hint all read
     // "Jan 2026", not "Jan 26".
@@ -4220,7 +4227,7 @@
     }
 
     function setActorTab(tab) {
-      actorTab = tab === 'perp' ? 'perp' : tab === 'form' ? 'form' : 'victim';
+      actorTab = tab === 'perp' ? 'perp' : tab === 'form' ? 'form' : tab === 'trend' ? 'trend' : 'victim';
       // Only the actor buttons: the Money page has its own .seg-btn group, and
       // toggling every one of them used to wipe its active highlight.
       document.querySelectorAll('[data-actors]').forEach(b => {
@@ -4228,6 +4235,12 @@
         b.classList.toggle('is-active', on);
         b.setAttribute('aria-selected', on ? 'true' : 'false');
       });
+      const card = document.querySelector('.actor-card');
+      if (card) card.classList.toggle('is-trend', actorTab === 'trend');
+      if (actorTab === 'trend') {
+        if (charts.trend) requestAnimationFrame(() => charts.trend.resize());
+        return;
+      }
       renderActorRows();
     }
 
@@ -4353,7 +4366,7 @@
     // The plot fills its card, and the grid height comes from the zone panel,
     // so the box can change size without any window resize: watch it directly.
     if (window.ResizeObserver) {
-      const trendBox = document.querySelector('.lower-grid .trend-box');
+      const trendBox = document.querySelector('.actor-card .trend-box');
       if (trendBox) new ResizeObserver(() => resizeCharts()).observe(trendBox);
 
       // The map is sized by its card, not by a fixed height, so it also has to
