@@ -1933,7 +1933,7 @@
 
           <section class="card">
             <div class="card-head">
-              <h2 class="card-title">Top 10 states with highest incident Severity</h2>
+              <h2 class="card-title" id="leagueMostTitle">Top 10 states with highest incident Severity</h2>
               <span class="card-hint" id="leagueMostHint">Top 10 · shared scale</span>
             </div>
             <div class="zone-key">
@@ -1945,7 +1945,7 @@
 
           <section class="card">
             <div class="card-head">
-              <h2 class="card-title">Top 10 states with the lowest incident severity</h2>
+              <h2 class="card-title" id="leagueFewestTitle">Top 10 states with the lowest incident severity</h2>
               <span class="card-hint" id="leagueFewestHint">Bottom 10 · shared scale</span>
             </div>
             <div class="zone-key">
@@ -4119,6 +4119,24 @@
         inc: agg.stateIncidents[s] || 0,
         fat: agg.stateFatalities[s] || 0
       }));
+
+      // The two card titles name the scope the rows come from, so a picked
+      // zone or state does not leave a national heading over a short list.
+      const mostTitle = document.getElementById('leagueMostTitle');
+      const fewTitle = document.getElementById('leagueFewestTitle');
+      if (mostTitle && fewTitle) {
+        if (sel.district && sel.state) {
+          const name = displayState(sel.state);
+          mostTitle.textContent = 'Highest incident severity in ' + name;
+          fewTitle.textContent = 'Lowest incident severity in ' + name;
+        } else if (sel.zone) {
+          mostTitle.textContent = 'Highest incident severity in ' + sel.zone;
+          fewTitle.textContent = 'Lowest incident severity in ' + sel.zone;
+        } else {
+          mostTitle.textContent = 'Top 10 states with highest incident severity';
+          fewTitle.textContent = 'Top 10 states with the lowest incident severity';
+        }
+      }
 
       const mostHint = document.getElementById('leagueMostHint');
       const fewHint = document.getElementById('leagueFewestHint');
