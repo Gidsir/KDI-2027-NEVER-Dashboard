@@ -653,33 +653,30 @@
     .hero .map-error { margin: 0 10px; }
     /* Floating legend, mirroring the choropleth breaks */
     .map-legend {
-      position: absolute; left: 16px; bottom: 14px; z-index: 800;
-      display: flex; flex-direction: column; align-items: center; gap: 6px;
-      padding: 8px 9px 7px; border-radius: 9px;
-      background: rgba(6,14,24,.82); border: 1px solid rgba(255,255,255,.13);
-      backdrop-filter: blur(8px);
+      display: flex; flex-direction: row; align-items: center; gap: 10px;
+      flex-wrap: wrap;
       font-size: 11px; font-weight: 600; color: #D7E3F1;
     }
     .map-legend i {
       width: 9px; height: 9px; border-radius: 2px; display: inline-block;
       margin-right: 5px; vertical-align: -1px;
     }
-    .legend-scale { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+    .legend-scale { display: flex; flex-direction: row; align-items: center; gap: 6px; }
     .legend-title {
       font-size: 10px; font-weight: 700; letter-spacing: .01em;
       text-transform: none; color: #94A9C2;
     }
     .legend-edge { font-variant-numeric: tabular-nums; }
     /* Same four stops as RAMP in the script, so the key and the map agree.
-       The key runs upward: low at the bottom, the busiest states at the top. */
+       The key runs left to right: low on the left, the busiest states on the right. */
     .legend-bar {
-      width: 8px; height: 88px; border-radius: 999px; display: inline-block;
-      background: linear-gradient(180deg,
-        #E11D48 0%, #EA580C 30%, #D97706 62%, #0D9488 100%);
+      width: 88px; height: 8px; border-radius: 999px; display: inline-block;
+      background: linear-gradient(90deg,
+        #0D9488 0%, #D97706 38%, #EA580C 70%, #E11D48 100%);
       box-shadow: inset 0 0 0 1px rgba(255,255,255,.18);
     }
     .legend-nodata { white-space: nowrap; }
-    @media (max-width: 640px) { .legend-bar { height: 64px; } }
+    @media (max-width: 640px) { .legend-bar { width: 60px; height: 6px; } }
 
     /* One card, four toggles: the month trend or one of the actor lists */
     .actor-card { min-width: 0; }
@@ -893,7 +890,7 @@
       .seg-btn { font-size: 8px; padding: 7px 4px; letter-spacing: .04em; }
       .hero-head { padding: 13px 14px 10px; }
       .hero .map-wrap { padding: 0; }
-      .map-legend { left: 12px; bottom: 11px; gap: 8px; font-size: 9px; }
+      .map-legend { gap: 7px; font-size: 9px; }
       .bar-row { grid-template-columns: minmax(64px, 46%) 1fr auto; gap: 8px; }
     }
     /* =====================================================================
@@ -1844,19 +1841,19 @@
         <section class="hero">
           <div class="hero-head">
             <h2 class="hero-title" id="map-title">Incidents by state </h2>
+            <div class="map-legend" aria-hidden="true">
+              <span class="legend-title" id="legend-title">Severity</span>
+              <span class="legend-scale">
+                <span class="legend-edge">0</span>
+                <span class="legend-bar"></span>
+                <span class="legend-edge" id="legend-max">100</span>
+              </span>
+              <span class="legend-nodata"><i style="background:#1E293B"></i>No data</span>
+            </div>
           </div>
           <div class="map-wrap">
             <div id="map"></div>
             <button id="map-back" onclick="zoomOut()" title="Return to the national view (Esc)">&#8592; NIGERIA</button>
-            <div class="map-legend" aria-hidden="true">
-              <span class="legend-title" id="legend-title">Severity</span>
-              <span class="legend-scale">
-                <span class="legend-edge" id="legend-max">100</span>
-                <span class="legend-bar"></span>
-                <span class="legend-edge">0</span>
-              </span>
-              <span class="legend-nodata"><i style="background:#1E293B"></i>No data</span>
-            </div>
           </div>
           <div id="map-error" class="map-error hidden">
             Basemap state boundaries could not be loaded. Check your network connection and reload.
