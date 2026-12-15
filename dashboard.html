@@ -4187,8 +4187,11 @@
         .sort((a, b) => scoreOf(b) - scoreOf(a) || b.inc - a.inc || b.fat - a.fat ||
           a.label.localeCompare(b.label))
         .slice(0, 10);
+      // The quiet list uses the same score, read from the other end, so a
+      // state with one death ranks below a state with two incidents and none.
       const quiet = rows.slice()
-        .sort((a, b) => a.inc - b.inc || a.fat - b.fat || a.label.localeCompare(b.label))
+        .sort((a, b) => scoreOf(a) - scoreOf(b) || a.inc - b.inc || a.fat - b.fat ||
+          a.label.localeCompare(b.label))
         .slice(0, 10);
 
       // Both lists share one scale per measure; the printed number carries the
