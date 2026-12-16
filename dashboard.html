@@ -3926,6 +3926,7 @@
     // at this size, keyboard-focusable, and it re-colours with the theme for
     // free because it is styled from the same tokens.
     let trendMonthKeys = [];
+    let trendMonthTitles = [];   // full "Jan 2026" text for the tooltip
     let actorTab = 'trend';
 
     // Full year: the axis, the tooltip title and the peak hint all read
@@ -4310,23 +4311,32 @@
           tooltip: {
             backgroundColor: THEME.tooltipBg, titleColor: THEME.text, bodyColor: THEME.text,
             borderColor: THEME.grid, borderWidth: 1, padding: 10, cornerRadius: 8,
-            displayColors: true, boxWidth: 8, boxHeight: 8, usePointStyle: true
+            displayColors: true, boxWidth: 8, boxHeight: 8, usePointStyle: true,
+            // The axis ticks carry the month alone, so the tooltip restores
+            // the year.
+            callbacks: {
+              title: items => {
+                const i = items && items.length ? items[0].dataIndex : -1;
+                return trendMonthTitles[i] || (items && items.length ? items[0].label : '');
+              }
+            }
           }
         },
         scales: {
           x: {
-            grid: { display: false }, border: { display: false },
-            // Every month can show at desk width; autoSkip still thins them out
-            // on a phone rather than overlapping the ticks.
-            ticks: { color: THEME.text2, maxRotation: 0, autoSkip: true, maxTicksLimit: 12, font: { size: 10, weight: '600' } }
+            // Thin vertical gridlines, one per month, and every month tick
+            // shown: the labels are short month names so all of them fit.
+            grid: { display: true, color: THEME.grid, lineWidth: 1, drawTicks: false },
+            border: { display: false },
+            ticks: { color: THEME.text2, maxRotation: 0, autoSkip: false, font: { size: 10, weight: '600' } }
           },
           y: {
-            grid: { color: THEME.grid }, border: { display: false },
+            grid: { color: THEME.grid, lineWidth: 1, drawTicks: false }, border: { display: false },
             beginAtZero: true, precision: 0,
             ticks: { color: THEME.text2, maxTicksLimit: 4, font: { size: 10, weight: '600' } }
           }
         },
-        elements: { line: { tension: 0.35, borderWidth: 2 }, point: { radius: 0, hoverRadius: 5 } }
+        elements: { line: { tension: 0.35, borderWidth: 2 }, point: { radius: 3, hoverRadius: 5 } }
       }
     });
 
@@ -4441,9 +4451,20 @@
 
       const keys = Object.keys(buckets).sort();
       trendMonthKeys = keys;
-      const labels = keys.map(k => MONTH_FMT.format(buckets[k].date));
+      trendMonthTitles = keys.map(k => MONTH_FMT.format(buckets[k].date));
+      // Short month names keep every tick on the axis. A span across two years
+      // adds a two-digit year so the months stay distinct.
+      const years = new Set(keys.map(k => k.slice(0, 4)));
+      const SHORT_MONTH = new Intl.DateTimeFormat('en-US', { month: 'short' });
+      const labels = keys.map(k => {
+        const d = buckets[k].date;
+        return years.size > 1
+          ? SHORT_MONTH.format(d) + ' ' + String(d.getFullYear()).slice(2)
+          : SHORT_MONTH.format(d);
+      });
       const series = (cat, field) => keys.map(k => (buckets[k][field][cat] || 0));
-      const monthPoints = () => keys.map(k => (sel.month ? (k === sel.month ? 4 : 0) : 0));
+      // A dot on every month, larger on the picked month.
+      const monthPoints = () => keys.map(k => (k === sel.month ? 5 : 3));
 
       // One category picked from the slicer: compare it against its own cost.
       const picked = categories.indexOf(filters.category) >= 0 ? filters.category : null;
