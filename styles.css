@@ -1,0 +1,1652 @@
+/* =====================================================================
+   THEME TOKENS
+   One token set, two skins. Everything below reads from these, so the
+   light/dark switch is a single attribute on <html>.
+   ===================================================================== */
+:root {
+  color-scheme: dark;
+
+  /* Flat, cool ink. The map is the only deep surface in the product, so
+     nothing else here glows, layers or gradients. */
+  --bg:            #0A1017;
+  --bg-grad:       none;
+  --surface:       #111925;
+  --surface-2:     #16202E;
+  --surface-3:     #1D2939;
+  --border:        #212D3E;
+  --border-2:      #31415A;
+
+  --text:          #F2F6FA;
+  --text-2:        #B0BDCD;
+  --text-3:        #7E8DA2;
+
+  --accent:        #38BDF8;
+  --accent-soft:   rgba(56,189,248,.12);
+  --indigo:        #7C8CFF;
+  --ok:            #34D399;
+  --danger:        #FB6B7F;
+
+  --grid:          rgba(148,163,184,.14);
+  /* Elevation means "above the page". Only popovers and tooltips get it. */
+  --shadow:        none;
+  --shadow-pop:    0 16px 40px -18px rgba(0,0,0,.80);
+
+  --s1: #FB6B7F;
+  --s2: #F59E0B;
+  --s3: #EAB308;
+  --s4: #38BDF8;
+  --s5: #2DD4BF;
+  --s6: #A78BFA;
+  --s7: #94A3B8;
+
+  --radius: 12px;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  /* Cool grey paper and pure white cards. Nothing here is warm: a
+     briefing sheet should not read as stationery. */
+  --bg:            #EFF2F6;
+  --bg-grad:       none;
+  --surface:       #FFFFFF;
+  --surface-2:     #F5F8FB;
+  --surface-3:     #E9EFF6;
+  --border:        #E1E7EF;
+  --border-2:      #C7D1DE;
+
+  --text:          #0C1522;
+  --text-2:        #45536A;
+  --text-3:        #6A7A90;
+
+  --accent:        #0B6E8A;
+  --accent-soft:   rgba(11,110,138,.09);
+  --indigo:        #4F46E5;
+  --ok:            #0C7A5B;
+  --danger:        #B42334;
+
+  --grid:          rgba(15,23,42,.09);
+  --shadow:        none;
+  --shadow-pop:    0 18px 44px -20px rgba(15,23,42,.30);
+
+  --s1: #E11D48;
+  --s2: #EA580C;
+  --s3: #B45309;
+  --s4: #0284C7;
+  --s5: #0D9488;
+  --s6: #7C3AED;
+  --s7: #64748B;
+
+  --map-bg: #E8EEF7;
+}
+
+/* =====================================================================
+   BASE
+   ===================================================================== */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: 'Public Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 13px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  font-variant-numeric: tabular-nums;
+  background-color: var(--bg);
+  color: var(--text);
+  /* `clip` (not `hidden`) — `hidden` turns the body into a scroll
+     container, which stops the sticky header from sticking in some
+     browsers. Browsers without `clip` keep the hidden fallback. */
+  overflow-x: hidden;
+  overflow-x: clip;
+  transition: background-color .25s ease, color .25s ease;
+}
+h1, h2, h3, p { margin: 0; }
+button, select, input { font: inherit; color: inherit; }
+.hidden { display: none !important; }
+.wrap { width: 100%; max-width: 1600px; margin: 0 auto; padding: 0 18px; }
+@media (max-width: 640px) { .wrap { padding: 0 12px; } }
+
+.muted { color: var(--text-3); font-size: 11.5px; font-weight: 500; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+
+/* =====================================================================
+   HEADER
+   ===================================================================== */
+.app-header {
+  /* Above Leaflet's own stack (panes 400, controls 800), otherwise the
+     map paints over the header as it scrolls underneath. */
+  position: sticky; top: 0; z-index: 1200;
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--border);
+}
+.header-inner {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 14px; flex-wrap: wrap; padding-top: 7px; padding-bottom: 7px;
+}
+.brand { display: flex; align-items: center; gap: 14px; min-width: 0; }
+/* The mark is a square file whose wordmark sits in a wide centre band, so
+   the chip is widened and cropped rather than letterboxed. */
+.brand-logo {
+  height: 38px; width: 92px; border-radius: 9px;
+  object-fit: cover; object-position: center 45%;
+  background: #fff; padding: 3px; flex-shrink: 0;
+  box-shadow: 0 0 0 1px var(--border);
+}
+.brand-copy { display: flex; flex-direction: column; min-width: 0; }
+.brand-copy strong {
+  font-size: 17px; font-weight: 700; letter-spacing: -.012em; line-height: 1.2;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.brand-copy span { font-size: 11.5px; font-weight: 500; color: var(--text-3); letter-spacing: .01em; }
+
+.header-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+.tabs {
+  display: flex; gap: 4px; padding: 3px; border-radius: 10px;
+  background: var(--surface-2); border: 1px solid var(--border);
+}
+.tab {
+  appearance: none; border: 0; background: transparent; cursor: pointer;
+  font-size: 12.5px; font-weight: 600; color: var(--text-2);
+  padding: 6px 13px; border-radius: 7px; transition: background .15s, color .15s;
+  white-space: nowrap;
+}
+.tab:hover { color: var(--text); }
+.tab.is-active { background: var(--surface); color: var(--accent); box-shadow: 0 1px 2px rgba(0,0,0,.07); }
+
+/* The Analysis tab is a menu of its pages: a click opens the chapter list. */
+.tab-menu { position: relative; }
+.tab-caret { display: inline-flex; align-items: center; gap: 5px; }
+.tab-caret .caret { font-size: 8px; line-height: 1; transition: transform .15s; }
+.tab-menu.is-open .tab-caret .caret { transform: rotate(180deg); }
+.tab-menu-list {
+  display: none; position: absolute; top: calc(100% + 8px); right: 0; z-index: 40;
+  min-width: 330px; max-width: min(430px, calc(100vw - 24px));
+  padding: 5px; border-radius: 11px;
+  background: var(--surface); border: 1px solid var(--border);
+  box-shadow: 0 14px 34px rgba(0,0,0,.24);
+}
+.tab-menu.is-open .tab-menu-list { display: block; }
+.tab-menu-item {
+  appearance: none; display: block; width: 100%;
+  border: 0; background: transparent; cursor: pointer; font-family: inherit;
+  text-align: left; font-size: 12.5px; font-weight: 600; color: var(--text-2);
+  padding: 8px 10px; border-radius: 7px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  transition: background .12s, color .12s;
+}
+.tab-menu-item:hover { background: var(--surface-2); color: var(--text); }
+.tab-menu-item.is-current { color: var(--accent); background: var(--accent-soft); }
+.tab-menu-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* On phones the list spans the tab bar instead of hanging off one tab. */
+@media (max-width: 640px) {
+  .tabs { position: relative; }
+  .tab-menu { position: static; }
+  .tab-menu-list {
+    left: 0; right: 0; top: calc(100% + 6px);
+    min-width: 0; max-width: none;
+  }
+  .tab-menu-item { white-space: normal; line-height: 1.3; }
+}
+
+.theme-toggle {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 8px 11px; border-radius: 10px; cursor: pointer;
+  background: var(--surface-2); border: 1px solid var(--border); color: var(--text-2);
+  transition: border-color .15s, color .15s, background .15s;
+}
+.theme-toggle:hover { color: var(--text); border-color: var(--border-2); }
+.theme-toggle svg { width: 15px; height: 15px; display: block; }
+.theme-toggle .lbl { font-size: 11px; font-weight: 700; }
+:root[data-theme="dark"] .theme-toggle .sun { display: none; }
+:root[data-theme="light"] .theme-toggle .moon { display: none; }
+@media (max-width: 640px) {
+  /* One tidy row on phones: pages on the left, theme on the right. */
+  .header-right { width: 100%; justify-content: space-between; gap: 6px; flex-wrap: nowrap; }
+  .tabs { flex: 1 1 auto; min-width: 0; }
+  .tab { flex: 1; text-align: center; padding: 6px 5px; font-size: 11px; }
+  .theme-toggle { padding: 7px 9px; }
+  .brand-logo { height: 42px; width: 92px; border-radius: 11px; padding: 3px; }
+  .brand-copy strong { font-size: 15px; }
+  .brand-copy span { font-size: 10.5px; }
+}
+@media (max-width: 560px) { .theme-toggle .lbl { display: none; } }
+
+/* =====================================================================
+   FILTER BAR
+   ===================================================================== */
+.filters { padding: 10px 0 0; }
+.filter-grid {
+  display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)) auto;
+  gap: 10px; align-items: end;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 9px 12px 10px;
+}
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.field label {
+  font-size: 10.5px; font-weight: 700; letter-spacing: .01em; text-transform: none;
+  color: var(--text-3);
+}
+.field-meta { align-items: flex-end; justify-content: flex-end; display: flex; padding-bottom: 8px; }
+/* Six slicers stop fitting on one row well before this width, so they
+   pair up instead of squeezing every control down to its ellipsis. */
+@media (max-width: 1279px) {
+  .filter-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .field-meta { grid-column: 1 / -1; padding-bottom: 0; }
+}
+@media (max-width: 1023px) {
+  .filter-grid { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 560px) { .filter-grid { grid-template-columns: 1fr; } }
+
+.slicer-select {
+  width: 100%; appearance: none; cursor: pointer;
+  font-size: 12.5px; font-weight: 600; color: var(--text);
+  padding: 7px 30px 7px 10px; border-radius: 8px;
+  background-color: var(--surface-2); border: 1px solid var(--border);
+  background-image: linear-gradient(45deg, transparent 50%, var(--text-3) 50%),
+                    linear-gradient(135deg, var(--text-3) 50%, transparent 50%);
+  background-position: calc(100% - 16px) 53%, calc(100% - 11px) 53%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  transition: border-color .15s, background-color .15s;
+}
+.slicer-select:hover { border-color: var(--border-2); }
+.slicer-select:focus { outline: none; border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft); }
+.slicer-select option { background: var(--surface); color: var(--text); }
+
+/* A long selection ellipsizes on one line instead of shoving the chevron. */
+.state-select > span {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+/* Date-range slicer */
+.field-dates { position: relative; }
+.date-panel { left: auto; right: 0; width: 252px; }
+.date-row { display: flex; align-items: center; gap: 8px; }
+.date-row .date-lbl {
+  flex: 0 0 30px; font-size: 10.5px; font-weight: 700; color: var(--text-3);
+}
+.date-input {
+  flex: 1 1 auto; min-width: 0; width: 100%; font: inherit;
+  font-size: 12px; font-weight: 600; color: var(--text);
+  padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--surface-2);
+}
+.date-input:hover { border-color: var(--border-2); }
+.date-input:focus { outline: none; border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft); }
+.date-input::-webkit-calendar-picker-indicator { opacity: .55; cursor: pointer; }
+
+/* Multi-select state slicer */
+.field-states, .field-periods { position: relative; }
+.state-select {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  text-align: left; background-image: none;
+}
+.state-select .chev { flex-shrink: 0; transition: transform .15s; opacity: .7; }
+.state-select[aria-expanded="true"] .chev { transform: rotate(180deg); }
+.state-select.is-active {
+  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+  background-color: var(--accent-soft);
+}
+.state-panel {
+  position: absolute; z-index: 900; left: 0; right: 0; top: calc(100% + 6px);
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 10px; box-shadow: var(--shadow-pop);
+  padding: 8px; display: flex; flex-direction: column; gap: 6px;
+}
+.state-panel.hidden { display: none; }
+.state-search {
+  width: 100%; font: inherit; font-size: 11px; font-weight: 600;
+  padding: 6px 8px; border-radius: 7px; appearance: none;
+  background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
+}
+.state-search:focus { outline: none; border-color: var(--accent); }
+.state-list {
+  overflow-y: auto; max-height: 260px;
+  display: flex; flex-direction: column; gap: 1px;
+}
+/* Beats the uppercase .field label styling these <label>s would inherit */
+.field .state-opt {
+  display: flex; align-items: center; gap: 8px; padding: 7px 8px;
+  border-radius: 6px; font-size: 12.5px; font-weight: 600;
+  letter-spacing: 0; text-transform: none;
+  color: var(--text-2); cursor: pointer;
+}
+.field .state-opt .n { font-size: 10.5px; }
+.state-opt:hover { background: var(--surface-2); color: var(--text); }
+.state-opt input { accent-color: var(--accent); width: 13px; height: 13px; cursor: pointer; }
+.state-opt .n {
+  margin-left: auto; font-size: 10.5px; font-weight: 700;
+  color: var(--text-3); font-variant-numeric: tabular-nums;
+}
+.state-empty { margin: 0; padding: 8px 6px; font-size: 11px; color: var(--text-3); }
+.state-foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  border-top: 1px solid var(--border); padding-top: 6px;
+}
+.link-btn {
+  background: none; border: 0; padding: 0; cursor: pointer; font-family: inherit;
+  font-size: 11px; font-weight: 600; letter-spacing: .01em; color: var(--accent);
+}
+.link-btn:hover { text-decoration: underline; }
+
+/* =====================================================================
+   CROSS-FILTER CHIPS
+   ===================================================================== */
+.cf-bar { padding: 10px 0 0; }
+.cf-inner {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 10px 14px; border-radius: 12px;
+  background: var(--surface); border: 1px solid var(--border);
+}
+.cf-label {
+  font-size: 11px; font-weight: 600; letter-spacing: .01em;
+  text-transform: none; color: var(--text-3);
+}
+.cf-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+.cf-chip {
+  display: inline-flex; align-items: center; gap: 7px; cursor: pointer;
+  font-size: 11px; font-weight: 700; padding: 5px 10px; border-radius: 999px;
+  color: var(--accent); background: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+  transition: background .15s, color .15s;
+}
+.cf-chip:hover { color: var(--text); background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.cf-chip .x { font-size: 13px; line-height: 1; opacity: .7; }
+.cf-chip.cf-clear {
+  color: var(--text-2); background: var(--surface-2); border-color: var(--border);
+}
+.cf-chip.cf-clear:hover { color: var(--text); border-color: var(--border-2); }
+
+/* =====================================================================
+   PAGES & CARDS
+   ===================================================================== */
+.page { padding: 12px 0 28px; }
+.page-inner { display: flex; flex-direction: column; gap: 12px; }
+
+.card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px; min-width: 0;
+  transition: background .25s ease, border-color .25s ease;
+}
+@media (max-width: 640px) { .card { padding: 13px; } }
+
+.card-head {
+  display: flex; align-items: baseline; justify-content: space-between;
+  gap: 8px; flex-wrap: wrap; margin-bottom: 8px;
+}
+.card-title {
+  font-size: 13px; font-weight: 700; letter-spacing: -.004em;
+  text-transform: none; color: var(--text);
+}
+.card-hint { font-size: 11.5px; font-weight: 500; color: var(--text-3); }
+
+.grid-2 { display: grid; grid-template-columns: 1fr; gap: 12px; }
+@media (min-width: 1024px) { .grid-2 { grid-template-columns: 1fr 1fr; } }
+
+/* =====================================================================
+   MAP (container only — the Leaflet setup is untouched)
+   ===================================================================== */
+.map-wrap { position: relative; }
+/* No basemap imagery: the polygons sit on a gradient wash. It renders the
+   same offline, paints instantly, and leaves the colour to the choropleth
+   rather than to satellite dust and cloud. */
+#map, .leaflet-container {
+  background:
+    radial-gradient(115% 88% at 50% -8%, #1C334D 0%, #101C2E 46%, #060B14 100%);
+}
+#map {
+  /* A frame near Nigeria's own ~1.2:1 shape, instead of a vw height that
+     left wide empty margins on a desktop box and clipped the country on a
+     short one. The floor keeps it usable on a phone. */
+  width: 100%; height: auto;
+  aspect-ratio: 1.45;
+  min-height: 300px; max-height: 640px;
+  border-radius: 11px;
+}
+#map-back {
+  position: absolute; z-index: 1000; top: 10px; right: 10px; display: none;
+  align-items: center; gap: 6px; font-size: 11px; font-weight: 800;
+  letter-spacing: .05em; padding: 6px 13px; border-radius: 9999px;
+  cursor: pointer; color: var(--accent);
+  background: var(--surface); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  box-shadow: 0 4px 14px rgba(0,0,0,.28);
+}
+#map-back:hover { background: var(--accent-soft); }
+#map-back.on { display: inline-flex; }
+.map-error {
+  margin-top: 12px; padding: 12px 14px; border-radius: 10px;
+  font-size: 12px; font-weight: 700; color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent);
+}
+.brand-logo.logo-missing { display: none; }
+/* Data-load banner: fixed, so it reads on every tab without disturbing
+   the page grids. */
+.data-banner {
+  position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%);
+  z-index: 5000; max-width: min(600px, calc(100vw - 32px));
+  margin: 0; padding: 10px 15px; border-radius: 10px;
+  font-size: 12px; font-weight: 700; line-height: 1.45;
+  color: #FDE68A; background: #3A2A12; border: 1px solid #8A6A2F;
+  box-shadow: 0 12px 34px rgba(0,0,0,.45);
+}
+.data-banner[hidden] { display: none; }
+
+/* Permanent labels */
+.leaflet-tooltip.state-label,
+.leaflet-tooltip.lga-label {
+  /* Leaflet sets 12px "Helvetica Neue" on .leaflet-container, so `inherit`
+     still lands on Arial — the one place on the page that is not Public
+     Sans. Named here for the same reason body names it. 700 is a real
+     face; the faked 800/900 was smearing the stems at this size. */
+  font-family: 'Public Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-weight: 700;
+  /* A plate gives the text a flat ground, so it never fights a pale
+     polygon; without it the only defence was a wide black glow. */
+  background: rgba(6, 14, 24, .62);
+  border: none; box-shadow: none; padding: 1px 5px 2px; border-radius: 4px;
+  text-align: center; white-space: nowrap; pointer-events: none;
+  line-height: 1.25;
+  color: #F8FAFC;
+  /* A 1px edge only: at this size the old 6-9px glow was wider than the
+     glyphs, which is what read as out of focus. */
+  text-shadow: 0 1px 1px rgba(0,0,0,.85);
+}
+.leaflet-tooltip.state-label {
+  font-size: 10.5px; line-height: 1.15;
+  /* No plate behind the state name and count: the text sits straight on
+     the map. The text-shadow alone keeps it readable. */
+  background: transparent; padding: 0;
+}
+/* A label displaced off its own state sits across a neighbour's white
+   borders. A faint plate (drawn by box-shadow so it adds no layout width)
+   keeps those lines from striking through the text. */
+.leaflet-tooltip.state-label.is-nudged {
+  background: rgba(6, 14, 24, .45);
+  box-shadow: 0 0 0 2px rgba(6, 14, 24, .45);
+  border-radius: 3px;
+}
+/* Districts tile the map tightly, so a bare name sits on top of the
+   boundary lines and reads as part of the clutter. A faint plate gives
+   each name its own space without hiding the polygon under it. */
+.leaflet-tooltip.lga-label {
+  font-size: 9.5px; padding: 1px 4px; border-radius: 4px;
+  background: rgba(8, 14, 26, .66);
+}
+.leaflet-tooltip.state-label::before,
+.leaflet-tooltip.lga-label::before { display: none; }
+/* The count is the second line of the name, but a size down and lighter, so
+   the two parts read as one label instead of a wall of equal-weight text.
+   Tabular figures hold the digits steady as counts change. */
+.state-label .cnt, .lga-label .cnt {
+  display: block; color: #F8FAFC; font-weight: 600;
+  font-size: .9em; line-height: 1.05; letter-spacing: .01em;
+  font-variant-numeric: tabular-nums;
+}
+/* Opaque and quiet, not half transparent: opacity over a pale polygon read
+   as smudged rather than merely dim. */
+.state-label .cnt.zero, .lga-label .cnt.zero { color: #B6C2D2; }
+/* `bolder` inside a 700 parent resolves to 900, which Arial cannot draw. */
+.state-label b, .lga-label b { font-weight: 700; }
+.leaflet-container .state-shape { cursor: pointer; }
+.leaflet-container .lga-shape { cursor: pointer; }
+.leaflet-tooltip.lga-tip { width: 200px; }
+
+/* Satellite imagery is dark in both themes, so the labels are white in
+   both — stated explicitly rather than inherited, so nothing in the light
+   palette can pull them dark. */
+:root[data-theme="light"] .leaflet-tooltip.state-label,
+:root[data-theme="light"] .leaflet-tooltip.lga-label { color: #FFFFFF; }
+
+/* Hover card for a state. It floats over satellite imagery, so it keeps
+   the dark surface and light ink in both themes; only the accent border
+   follows the palette. */
+.leaflet-tooltip.state-tip {
+  background: rgba(8, 14, 26, .97); color: #EAF2FA;
+  border: 1px solid rgba(56,189,248,.42); border-radius: 9px;
+  box-shadow: 0 14px 30px -16px rgba(0,0,0,.95);
+  padding: 9px 11px 10px; width: 216px;
+  font-size: 12px; line-height: 1.4; white-space: normal;
+  pointer-events: none;
+}
+.leaflet-tooltip.state-tip::before { border-top-color: rgba(56,189,248,.42); }
+.state-tip .tip-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.state-tip .tip-head b { font-size: 13.5px; font-weight: 700; letter-spacing: -.01em; }
+.state-tip .tip-band {
+  flex: 0 0 auto; font-size: 9.5px; font-weight: 700;
+  letter-spacing: .02em; text-transform: none;
+  padding: 2px 6px; border-radius: 999px; border: 1px solid currentColor;
+}
+.state-tip .tip-stats {
+  display: flex; align-items: baseline; gap: 10px;
+  margin-top: 6px; font-size: 11px; color: #9FB0C7; white-space: nowrap;
+}
+.state-tip .tip-stats b { color: #F2F6FC; font-weight: 800; font-size: 12px; }
+.state-tip .tip-stats small { color: #8A9AB0; font-size: 10px; font-weight: 600; }
+.state-tip .tip-meter {
+  height: 3px; border-radius: 2px; margin: 6px 0 7px;
+  background: rgba(148,163,184,.24); overflow: hidden;
+}
+.state-tip .tip-meter i { display: block; height: 100%; border-radius: 2px; }
+.state-tip .tip-line { display: flex; align-items: baseline; gap: 7px; margin-top: 3px; }
+.state-tip .tip-line span {
+  flex: 0 0 52px; color: #8A9AB0; font-size: 9.5px; font-weight: 700;
+  letter-spacing: .01em; text-transform: none;
+}
+.state-tip .tip-line em {
+  color: #EAF2FA; font-style: normal; font-weight: 600;
+  overflow: hidden; text-overflow: ellipsis;
+}
+
+/* =====================================================================
+   KPI CARDS
+   ===================================================================== */
+.kpi-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (min-width: 900px) { .kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+.kpi {
+  position: relative; overflow: hidden;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 13px 15px 14px 16px;
+}
+.kpi.is-danger { --kpi-accent: var(--danger); }
+.kpi.is-ok { --kpi-accent: var(--ok); }
+.kpi-label {
+  font-size: 11px; font-weight: 600; letter-spacing: .01em;
+  text-transform: none; color: var(--text-3);
+}
+.kpi-value {
+  margin-top: 5px; font-size: 30px; line-height: 1.08; font-weight: 700;
+  letter-spacing: -.015em; color: var(--kpi-accent, var(--accent));
+  font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
+}
+.kpi-sub { margin-top: 3px; font-size: 11.5px; font-weight: 500; color: var(--text-3); }
+@media (max-width: 480px) { .kpi-value { font-size: 21px; } }
+
+/* =====================================================================
+   CHART BOXES
+   ===================================================================== */
+.chart-card { display: flex; flex-direction: column; }
+canvas { max-width: 100%; }
+
+::selection { background: var(--accent-soft); }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
+
+/* =====================================================================
+   OVERVIEW SPLIT  —  dark map hero beside a light insight column
+   ===================================================================== */
+.overview-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+@media (min-width: 1024px) {
+  .overview-grid {
+    grid-template-columns: minmax(0, 1.3fr) minmax(400px, 1fr);
+    align-items: stretch;
+  }
+}
+
+/* The hero keeps its own dark palette in both themes: the choropleth is
+   tuned for it, and it is what makes the insight column read as a rail. */
+.hero {
+  --hero-bg:   #0A1624;
+  --hero-bg-2: #0D1D2F;
+  --hero-line: rgba(255,255,255,.09);
+  --hero-text: #EAF2FA;
+  background: radial-gradient(120% 95% at 18% 0%, var(--hero-bg-2), var(--hero-bg) 62%);
+  border: 1px solid var(--hero-line);
+  border-radius: 16px;
+  color: var(--hero-text);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.hero-head {
+  display: flex; align-items: baseline; justify-content: space-between;
+  gap: 10px; flex-wrap: wrap; padding: 12px 16px 8px;
+}
+.hero-title {
+  font-size: 13px; font-weight: 600; letter-spacing: -.004em;
+  text-transform: none; color: var(--hero-text);
+}
+/* Edge to edge: the card's own radius clips the map's corners. */
+.hero .map-wrap { padding: 0; }
+.hero #map {
+  height: auto; aspect-ratio: 1.45;
+  min-height: 300px; max-height: 640px;
+  border-radius: 0;
+}
+.hero .map-error { margin: 0 10px; }
+/* Floating legend, mirroring the choropleth breaks */
+.map-legend {
+  display: flex; flex-direction: row; align-items: center; gap: 10px;
+  flex-wrap: wrap;
+  font-size: 11px; font-weight: 600; color: #D7E3F1;
+}
+.map-legend i {
+  width: 9px; height: 9px; border-radius: 2px; display: inline-block;
+  margin-right: 5px; vertical-align: -1px;
+}
+.legend-scale { display: flex; flex-direction: row; align-items: center; gap: 6px; }
+.legend-title {
+  font-size: 10px; font-weight: 700; letter-spacing: .01em;
+  text-transform: none; color: #94A9C2;
+}
+.legend-edge { font-variant-numeric: tabular-nums; }
+/* Same four stops as RAMP in the script, so the key and the map agree.
+   The key runs left to right: low on the left, the busiest states on the right. */
+.legend-bar {
+  width: 88px; height: 8px; border-radius: 999px; display: inline-block;
+  background: linear-gradient(90deg,
+    #0D9488 0%, #D97706 38%, #EA580C 70%, #E11D48 100%);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.18);
+}
+.legend-nodata { white-space: nowrap; }
+@media (max-width: 640px) { .legend-bar { width: 60px; height: 6px; } }
+
+/* One card, four toggles: the month trend or one of the actor lists */
+.actor-card { min-width: 0; }
+.actor-card .seg { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; padding: 3px; }
+.actor-card .seg-btn { padding: 7px 4px; font-size: 11px; white-space: nowrap; }
+.actor-card .bar-rows { gap: 0; }
+.actor-card .bar-row { padding: 4px 5px; }
+.actor-card.is-trend .rows-head,
+.actor-card.is-trend > .bar-rows { display: none; }
+.actor-card:not(.is-trend) .actor-trend { display: none; }
+.actor-trend {
+  min-width: 0; display: flex; flex-direction: column;
+}
+.actor-card.is-trend .actor-trend { flex: 1 1 auto; min-height: 0; }
+.actor-trend .card-head { margin-bottom: 2px; }
+.actor-trend .trend-box {
+  flex: 1 1 0%; height: auto; margin-top: 0; position: relative;
+  min-height: clamp(140px, 18vh, 240px);
+}
+.actor-trend .trend-box canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; }
+@media (max-width: 640px) {
+  .actor-trend .trend-box { min-height: 180px; }
+}
+.lower-grid .bar-fill { background: linear-gradient(90deg, var(--accent), var(--indigo)); }
+
+/* Zone panel: each row carries both measures, one bar each */
+.zone-key {
+  display: flex; gap: 16px; margin-bottom: 4px;
+  font-size: 11px; font-weight: 600; color: var(--text-3);
+}
+.zone-key span { display: inline-flex; align-items: center; gap: 5px; }
+.zone-key i { width: 9px; height: 9px; border-radius: 3px; display: inline-block; }
+.zone-key .k-inc { background: var(--accent); }
+.zone-key .k-fat { background: var(--danger); }
+.zone-rows { display: flex; flex-direction: column; gap: 1px; flex: 1 1 auto; justify-content: space-between; }
+.zone-row {
+  display: grid; grid-template-columns: minmax(88px, 38%) 1fr auto;
+  align-items: center; gap: 10px; width: 100%; padding: 1px 7px;
+  border: 0; border-radius: 7px; background: transparent; cursor: pointer;
+  text-align: left; transition: background .14s;
+}
+.zone-row:hover { background: var(--surface-2); }
+.zone-row.is-selected { background: var(--accent-soft); }
+.zone-name {
+  font-size: 12px; font-weight: 600; color: var(--text-2);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.zone-row.is-selected .zone-name { color: var(--accent); }
+.zone-bars { display: flex; flex-direction: column; gap: 2px; }
+.zone-bar {
+  display: block; height: 5px; border-radius: 999px;
+  background: var(--surface-3); overflow: hidden;
+}
+.zone-bar i {
+  display: block; height: 100%; border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), var(--indigo));
+  transition: width .3s ease;
+}
+.zone-bar.is-fatal i { background: var(--danger); }
+.zone-nums { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.12; }
+.zone-nums b {
+  font-size: 12px; font-weight: 700; color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.zone-nums span {
+  font-size: 10px; font-weight: 700; color: var(--danger);
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 640px) {
+  .zone-row { grid-template-columns: minmax(80px, 40%) 1fr auto; gap: 8px; }
+}
+/* Stacked, the panels no longer share a row, so the plot gets a set height. */
+@media (max-width: 900px) {
+  .lower-grid { grid-template-columns: 1fr; }
+  .lower-grid > .card { display: block; }
+}
+@media (min-width: 901px) and (max-width: 1023px) {
+  .hero #map { max-height: 500px; }
+}
+@media (min-width: 901px) and (max-height: 639px) {
+  .hero #map { max-height: 470px; }
+}
+
+/* =====================================================================
+   STATE LEAGUE  —  the overview's third band
+   ===================================================================== */
+.league-grid {
+  grid-column: 1 / -1;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px; align-items: stretch;
+}
+.league-grid > .card { display: flex; flex-direction: column; min-width: 0; }
+.league-grid .card-head { margin-bottom: 2px; }
+.league-grid .zone-key { margin-bottom: 5px; }
+.league-grid .zone-rows { flex: 1 1 auto; justify-content: space-between; overflow: visible; }
+.league-grid .zone-row { padding: 2px 7px; }
+@media (max-width: 1023px) {
+  .league-grid { grid-template-columns: 1fr; }
+}
+
+/* =====================================================================
+   RANKED BAR LISTS
+   ===================================================================== */
+.bar-rows { display: flex; flex-direction: column; gap: 1px; }
+
+/* A card of ranked bars always fills its box: the rows share whatever
+   height is left, so a short list (or a list cut down by a cross-filter)
+   still runs from the header to the card's base instead of stopping
+   halfway. */
+.tension-three > .card { display: flex; flex-direction: column; }
+.tension-three > .card > .bar-rows {
+  flex: 1 1 auto; min-height: 0; justify-content: space-between; gap: 0;
+}
+.bar-row {
+  display: grid; grid-template-columns: minmax(84px, 50%) 1fr auto;
+  align-items: center; gap: 10px; width: 100%;
+  padding: 4px 7px; border: 0; border-radius: 7px;
+  background: transparent; cursor: pointer; text-align: left;
+  transition: background .14s, opacity .14s;
+}
+.bar-row:hover { background: var(--surface-2); }
+.bar-row.is-dim { opacity: .42; }
+.bar-row.is-selected { background: var(--accent-soft); }
+.bar-label {
+  font-size: 12px; font-weight: 600; color: var(--text-2);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.bar-row.is-selected .bar-label { color: var(--accent); }
+.bar-track { height: 6px; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
+.bar-fill { display: block; height: 100%; border-radius: 999px; background: var(--accent); transition: width .3s ease; }
+.bar-row.is-selected .bar-fill { background: var(--accent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent); }
+.bar-value {
+  font-size: 12px; font-weight: 700; color: var(--text);
+  font-variant-numeric: tabular-nums; min-width: 30px; text-align: right;
+}
+.rows-empty { font-size: 11px; font-weight: 600; color: var(--text-3); padding: 10px 7px; }
+.rows-head {
+  display: flex; align-items: baseline; justify-content: space-between;
+  gap: 8px; margin: 9px 0 4px;
+  font-size: 10.5px; font-weight: 700; letter-spacing: .01em;
+  text-transform: none; color: var(--text-3);
+}
+
+/* =====================================================================
+   INSIGHT COLUMN
+   ===================================================================== */
+.insight { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+
+/* Report summary strip above the map */
+.report-summary { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+
+/* The rail runs level with the bottom of the map: the actor card absorbs
+   the slack and its rows share that height evenly, however many survive
+   the current filters. */
+.insight > .card:last-child { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
+.insight > .card:last-child .bar-rows {
+  flex: 1 1 auto; min-height: 0;
+  justify-content: space-between; gap: 0;
+}
+.insight-head {
+  display: flex; align-items: baseline; justify-content: space-between;
+  gap: 8px; padding: 2px 2px 0;
+}
+.insight-title { font-size: 14px; font-weight: 700; letter-spacing: -.004em; color: var(--text-2); }
+
+/* Three cards in one row — the strip is horizontal, never a 2+1 grid */
+.kpi-grid {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px; align-items: stretch;
+}
+
+/* Sample styling: value first, label under it, accent along the top edge.
+   Type is deliberately small so three cards read in a single line. */
+.kpi { padding: 11px 12px 12px; border-radius: 10px; min-width: 0; }
+.kpi-value { margin-top: 2px; font-size: 24px; line-height: 1.05; }
+.kpi-label {
+  margin-top: 5px; font-size: 10.5px; letter-spacing: .01em; line-height: 1.3;
+  white-space: normal;
+}
+.kpi-sub { margin-top: 3px; font-size: 10.5px; line-height: 1.3; color: var(--text-3); }
+
+/* Segmented control, as in the sample's VICTIMS / PERPETRATORS toggle */
+.seg {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px;
+  padding: 4px; border-radius: 10px;
+  background: var(--surface-2); border: 1px solid var(--border);
+}
+.seg-btn {
+  border: 0; cursor: pointer; padding: 8px 10px; border-radius: 7px;
+  background: transparent; color: var(--text-3);
+  font-size: 11.5px; font-weight: 600; letter-spacing: .01em; text-transform: none;
+  transition: background .15s, color .15s;
+}
+.seg-btn:hover { color: var(--text); }
+.seg-btn.is-active { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+
+.trend-box { height: 236px; margin-top: 2px; }
+.trend-legend { display: flex; gap: 12px; justify-content: flex-end; margin-bottom: 4px; }
+.trend-legend span { font-size: 11px; font-weight: 600; color: var(--text-3); }
+.trend-legend i {
+  width: 8px; height: 8px; border-radius: 2px; display: inline-block;
+  margin-right: 5px; vertical-align: 0;
+}
+
+@media (max-width: 640px) {
+  .kpi-value { font-size: 17px; }
+  .trend-box { height: 180px; }
+  .kpi-label { font-size: 8px; letter-spacing: .03em; }
+  .kpi-sub { font-size: 8.5px; }
+  .kpi { padding: 9px 9px 10px; }
+  .seg-btn { font-size: 8px; padding: 7px 4px; letter-spacing: .04em; }
+  .hero-head { padding: 13px 14px 10px; }
+  .hero .map-wrap { padding: 0; }
+  .map-legend { gap: 7px; font-size: 9px; }
+  .bar-row { grid-template-columns: minmax(64px, 46%) 1fr auto; gap: 8px; }
+}
+/* =====================================================================
+   STATE SIGNALS TABLE
+   ===================================================================== */
+.signals-note { margin-bottom: 10px; line-height: 1.55; font-size: 11.5px; }
+.signals-note b { color: var(--text-2); font-weight: 800; }
+.signal-table { width: 100%; min-width: 880px; border-collapse: collapse; font-size: 12.5px; }
+.signal-table th, .signal-table td { padding: 8px 10px; text-align: left; }
+.signal-table thead th {
+  background: var(--surface-2); color: var(--text-3);
+  font-size: 11px; font-weight: 700; letter-spacing: .01em; text-transform: none;
+  border-bottom: 1px solid var(--border); white-space: nowrap;
+}
+.signal-table thead th.group-e, .signal-table thead th.col-e { border-bottom-color: var(--danger); }
+.signal-table thead th.group-n, .signal-table thead th.col-n { border-bottom-color: var(--accent); }
+.signal-table thead th.group-e, .signal-table thead th.group-n { text-align: center; letter-spacing: .02em; }
+.signal-table tbody tr { border-bottom: 1px solid var(--border); }
+.signal-table tbody tr:hover { background: var(--surface-2); }
+.signal-table tbody tr.is-selected { background: var(--accent-soft); }
+
+/* "sig-group", not "zone-row": the Overview panel owns .zone-row with
+   display:grid, which would turn these table rows into stacked blocks. */
+.signal-table tr.sig-group { background: var(--surface-2); border-bottom: 1px solid var(--border-2); }
+.signal-table tr.sig-group:hover { background: var(--surface-3); }
+.signal-table tr.sig-group .sig-state { font-weight: 800; letter-spacing: .01em; }
+.signal-table tr.sig-state-row .sig-state { padding-left: 30px; font-weight: 700; color: var(--text-2); }
+.zone-toggle {
+  background: none; border: 0; cursor: pointer; color: var(--text-3);
+  font-size: 11px; line-height: 1; padding: 2px 7px 2px 0; vertical-align: 1px;
+}
+.zone-toggle:hover { color: var(--accent); }
+.zone-count {
+  margin-left: 6px; font-size: 10.5px; font-weight: 700; color: var(--text-3);
+  background: var(--surface-3); border-radius: 999px; padding: 1px 6px;
+}
+.zone-filter {
+  background: none; border: 0; padding: 0; cursor: pointer; font: inherit;
+  font-size: 11px; font-weight: 700; color: var(--accent);
+}
+.zone-filter:hover { text-decoration: underline; }
+.signal-table tbody tr:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.signal-table td.num {
+  text-align: right; font-variant-numeric: tabular-nums; font-weight: 600;
+  color: var(--text);
+}
+.signal-table td.num.zero { color: var(--text-3); font-weight: 600; }
+.signal-table td.sig-name { color: var(--text); font-weight: 600; }
+.signal-table td .none { color: var(--text-3); font-style: italic; font-weight: 600; }
+.signal-table .sig-state { font-weight: 800; color: var(--text); white-space: nowrap; }
+.signal-table .sig-zone { color: var(--text-3); white-space: nowrap; }
+.signal-table th.sortable { cursor: pointer; user-select: none; }
+.signal-table th.sortable:hover { color: var(--text); }
+.signal-table th.sortable:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.signal-table th.is-sorted { color: var(--text); }
+.sort-arrow { font-size: 8.5px; margin-left: 4px; opacity: .85; }
+
+/* Actor–action dynamics: prior window vs recent window, one row per
+   state and category. Ten columns, so it scrolls sideways if needed. */
+.dynamics-table { min-width: 930px; font-size: 12px; }
+.dynamics-table th, .dynamics-table td { padding: 7px 8px; }
+.dynamics-table thead th { white-space: normal; vertical-align: bottom; line-height: 1.3; }
+.dynamics-table col.col-state { width: 7%; }
+.dynamics-table col.col-cat { width: 11%; }
+.dynamics-table col.col-pair { width: 10%; }
+.dynamics-table col.col-inc { width: 7%; }
+.dynamics-table col.col-change { width: 6%; }
+.dynamics-table col.col-dyn { width: 22%; }
+.dynamics-table td.d-cat { color: var(--text-3); white-space: nowrap; font-size: 11.5px; }
+.dynamics-table td.d-name { color: var(--text); font-weight: 600; }
+.dynamics-table td.d-name .none { color: var(--text-3); font-style: italic; font-weight: 600; }
+.dynamics-table td.d-num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+.dynamics-table td.d-num.zero { color: var(--text-3); font-weight: 600; }
+.dynamics-table td.d-change {
+  text-align: right; font-variant-numeric: tabular-nums; font-weight: 800; white-space: nowrap;
+}
+.dynamics-table td.d-change.up {
+  color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, transparent);
+}
+.dynamics-table td.d-change.down {
+  color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, transparent);
+}
+.dynamics-table td.d-change.flat { color: var(--text-3); background: transparent; }
+.dynamics-table td.d-dyn { color: var(--text-2); line-height: 1.4; }
+
+/* All-state comparison: every state the sheet holds, grouped under its
+   geopolitical zone. A zone row folds its states away, so the table reads
+   at either scale; the total row closes it. */
+.compare-table { min-width: 700px; font-size: 12.5px; }
+.compare-table th, .compare-table td { padding: 7px 12px; }
+.compare-table thead th {
+  white-space: normal; vertical-align: bottom; line-height: 1.3;
+  text-align: right;
+}
+.compare-table thead th:first-child { text-align: left; }
+.compare-table td.n {
+  text-align: right; font-variant-numeric: tabular-nums; font-weight: 700;
+}
+.compare-table tr.compare-zone { cursor: pointer; }
+.compare-table tr.compare-zone td {
+  background: var(--surface-2);
+  border-top: 1px solid var(--border-2);
+  border-bottom: 1px solid var(--border-2);
+  font-weight: 800;
+}
+.compare-table tr.compare-zone:hover td,
+.compare-table tr.compare-zone:focus-visible td { background: var(--accent-soft); }
+.compare-table tr.compare-zone .zone-chev {
+  display: inline-block; width: 13px; color: var(--text-3); font-weight: 700;
+}
+.compare-table tr.compare-zone .zone-sub {
+  margin-left: 7px; font-size: 11px; font-weight: 600; color: var(--text-3);
+}
+.compare-table tr.compare-state td.sig-state { padding-left: 29px; font-weight: 600; }
+.compare-table tr.compare-state.is-folded { display: none; }
+.signal-table.compare-table tr.compare-total {
+  background: var(--surface-2); border-top: 1px solid var(--border-2);
+}
+.signal-table.compare-table tr.compare-total td { font-weight: 800; }
+.compare-note { margin-top: 10px; line-height: 1.55; font-size: 11.5px; }
+.compare-note b { color: var(--text-2); font-weight: 800; }
+
+/* =====================================================================
+   PARTY FINANCE PAGE — campaign spend read against party trouble
+   ===================================================================== */
+#page-finance .page-inner { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; }
+.fin-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (min-width: 760px) { .fin-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.fin-kpi {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 8px 12px 9px; min-width: 0;
+}
+.fin-kpi-label { display: block; font-size: 10.5px; font-weight: 600; color: var(--text-3); }
+.fin-kpi-value {
+  display: block; margin-top: 2px; font-size: 21px; line-height: 1.1;
+  font-weight: 800; letter-spacing: -.01em; color: var(--text);
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
+}
+.fin-kpi-sub {
+  display: block; margin-top: 2px; font-size: 10.5px; color: var(--text-3);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.fin-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-height: 0; }
+@media (min-width: 900px) {
+  .fin-grid { grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr); }
+}
+.fin-card { display: flex; flex-direction: column; min-height: 0; }
+.fin-plot { position: relative; flex: 1 1 0%; min-height: 210px; }
+.fin-plot canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; }
+.fin-rank { flex: 1 1 auto; min-height: 0; overflow-y: auto; gap: 1px; }
+.fin-legend {
+  display: grid; grid-template-columns: 16px minmax(44px, auto) minmax(30px, 1fr) 34px 58px;
+  gap: 9px; padding: 0 6px 3px; font-size: 9.5px; font-weight: 700;
+  letter-spacing: .02em; text-transform: uppercase; color: var(--text-3);
+}
+.fin-legend span:nth-child(n+4) { text-align: right; }
+.fin-row {
+  display: grid; grid-template-columns: 16px minmax(44px, auto) minmax(30px, 1fr) 34px 58px;
+  align-items: center; gap: 9px; padding: 4px 6px; border-radius: 6px;
+}
+.fin-row:hover { background: var(--surface-2); }
+.fin-pos { font-size: 11px; font-weight: 800; color: var(--text-3); text-align: right; font-variant-numeric: tabular-nums; }
+.fin-name { font-size: 11.5px; font-weight: 700; color: var(--text); white-space: nowrap; }
+.fin-bar { height: 5px; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
+.fin-bar i { display: block; height: 100%; border-radius: 999px; background: var(--danger); }
+.fin-row.is-vis .fin-bar i { background: var(--accent); }
+.fin-val { font-size: 11.5px; font-weight: 800; color: var(--text); text-align: right; font-variant-numeric: tabular-nums; }
+.fin-side { font-size: 10.5px; font-weight: 600; color: var(--text-3); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fin-caveat {
+  margin: 0; padding: 8px 11px; border-radius: 8px;
+  font-size: 11px; line-height: 1.5; color: var(--text-2);
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
+  border-left: 3px solid var(--danger);
+}
+.fin-caveat b { color: var(--text); }
+
+/* =====================================================================
+   TENSION PAGE
+   ===================================================================== */
+#page-tension .page-inner > * { margin-bottom: 12px; }
+#page-tension .page-inner > *:last-child { margin-bottom: 0; }
+
+/* The insight rail redefines .kpi-grid to three columns, so the page
+   restates its own count rather than inheriting the rail's. */
+#page-tension .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (min-width: 860px) {
+  #page-tension .kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+#page-tension .kpi { padding: 11px 14px 12px 15px; border-radius: var(--radius); }
+#page-tension .kpi-value { margin-top: 5px; font-size: 24px; }
+#page-tension .kpi-label { margin-top: 3px; font-size: 11px; letter-spacing: .01em; }
+#page-tension .kpi-sub { margin-top: 4px; font-size: 11.5px; }
+
+.tension-head {
+  display: flex; align-items: flex-start; justify-content: space-between;
+  gap: 14px; flex-wrap: wrap;
+}
+.tension-title { font-size: 14px; font-weight: 700; letter-spacing: -.004em; color: var(--text-2); }
+.tension-head .muted { max-width: 640px; margin-top: 5px; line-height: 1.55; font-size: 11.5px; }
+
+.tension-table { width: 100%; min-width: 520px; border-collapse: collapse; font-size: 12.5px; }
+.tension-table th, .tension-table td { padding: 7px 10px; text-align: left; }
+.tension-table thead th {
+  background: var(--surface-2); color: var(--text-3);
+  font-size: 11px; font-weight: 700; letter-spacing: .01em; text-transform: none;
+  border-bottom: 1px solid var(--border); white-space: nowrap;
+}
+.tension-table td.num, .tension-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.tension-table tbody tr { border-bottom: 1px solid var(--border-2); }
+.tension-table tbody tr:hover { background: var(--surface-2); }
+.tension-table .t-state { font-weight: 800; white-space: nowrap; }
+.tension-table .zero { color: var(--text-3); }
+
+/* The trend needs the room: two series and two axes on one plot. The
+   regime table takes the narrow column and scrolls inside a fixed height. */
+@media (min-width: 1024px) {
+  #page-tension .grid-2 { grid-template-columns: minmax(0, 1.95fr) minmax(300px, 1fr); }
+}
+#page-tension .chart-card { display: flex; flex-direction: column; }
+#page-tension .chart-card .trend-box { flex: 1 1 auto; min-height: 220px; height: auto; }
+
+/* Same height as the chart beside it. The row is given one height, the
+   chart fills it, and the regime card stretches to the same box, so the
+   table scrolls inside the card instead of stretching the row. */
+@media (min-width: 1024px) {
+  #page-tension .grid-2 { grid-template-rows: 300px; }
+  #page-tension .chart-card .trend-box { height: auto; min-height: 0; }
+  #page-tension .regime-card { height: 100%; }
+}
+#page-tension .regime-card {
+  display: flex; flex-direction: column;
+  min-height: 0; max-height: none;
+}
+#page-tension .regime-card .table-scroll {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin;
+}
+/* Collapsed to zones the table is short, so let the rows share the spare
+   height and carry the numbers down to the card's base. Expanded, the rows
+   are taller than the card and the scroll above takes over. */
+#page-tension .regime-card .tension-table { height: 100%; }
+#page-tension .regime-card thead th { position: sticky; top: 0; z-index: 2; }
+#page-tension .regime-card .tension-table { min-width: 0; }
+#page-tension .regime-card .tension-table th,
+#page-tension .regime-card .tension-table td { padding-left: 8px; padding-right: 8px; padding-top: 7px; padding-bottom: 7px; }
+#page-tension .regime-card .tension-table thead th { font-size: 9px; letter-spacing: .04em; }
+#page-tension tr.regime-zone { background: var(--surface-2); cursor: pointer; }
+#page-tension tr.regime-zone:hover { background: var(--surface-3); }
+#page-tension tr.regime-zone .t-state { font-weight: 800; }
+#page-tension tr.regime-zone:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+#page-tension tr.regime-state { cursor: pointer; }
+#page-tension tr.regime-state .t-state { padding-left: 30px; font-weight: 700; color: var(--text-2); }
+
+/* =====================================================================
+   EARLY WARNING — the Peace Committee monitor
+   One sheet in three bands: the states to watch, the week-by-week drift,
+   and the signal × state grid. Warning intensity carries the danger hue
+   throughout, so it is never read as the accent used for volume.
+   ===================================================================== */
+/* The two page views share one band rhythm. */
+#page-tension .tension-view { display: grid; gap: 12px; align-content: start; min-height: 0; }
+#page-tension .tension-view > * { min-height: 0; margin-bottom: 0; }
+#page-tension .tension-head { align-items: center; }
+
+/* Watch strip: five states on one line, hairlines instead of nested cards. */
+.ew-watch { display: flex; flex-direction: column; min-height: 0; }
+.ew-strip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.ew-tile {
+  appearance: none; text-align: left; background: transparent; cursor: pointer;
+  border: 0; border-left: 1px solid var(--border); padding: 5px 12px 4px 12px;
+  display: flex; flex-direction: column; gap: 1px; min-width: 0;
+  transition: background .15s;
+}
+.ew-tile:first-child { border-left: 0; padding-left: 2px; }
+.ew-tile:hover { background: var(--surface-2); }
+.ew-tile:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.ew-tile.is-on { background: var(--accent-soft); }
+.ew-rank {
+  font-size: 9px; font-weight: 800; letter-spacing: .06em;
+  color: var(--text-3); font-variant-numeric: tabular-nums;
+}
+.ew-state {
+  font-size: 13.5px; font-weight: 800; letter-spacing: -.012em; line-height: 1.2;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.ew-line { display: flex; align-items: baseline; gap: 7px; min-width: 0; }
+.ew-score { font-size: 19px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.ew-score small { font-size: 10.5px; font-weight: 700; color: var(--text-3); margin-left: 1px; }
+.ew-why {
+  font-size: 10.5px; line-height: 1.3; color: var(--text-3);
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+@media (max-width: 860px) {
+  .ew-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ew-tile { border-left: 0; border-top: 1px solid var(--border); }
+  .ew-tile:nth-child(-n+2) { border-top: 0; }
+}
+
+/* The chart card owns the band's height; the heat grid scrolls inside it. */
+.ew-chart { display: flex; flex-direction: column; min-height: 0; --ew-name: 220px; }
+.ew-chart .ew-rows { flex: 1 1 auto; min-height: 0; margin-top: 2px; }
+.ew-rows {
+  max-height: 470px; overflow-y: auto; overflow-x: hidden;
+  scrollbar-width: thin;
+}
+.ew-heat-head, .ew-heat-row { display: grid; gap: 1px; align-items: center; }
+.ew-heat-head {
+  position: sticky; top: 0; z-index: 2;
+  background: var(--surface);
+  font-size: 9px; font-weight: 700; color: var(--text-3);
+}
+.ew-heat-head span { text-align: center; white-space: nowrap; padding: 3px 0 4px; }
+.ew-heat-head .ew-heat-name { text-align: left; }
+.ew-heat-head .ew-heat-last { text-align: right; padding-right: 2px; }
+.ew-heat-row { margin-bottom: 1px; border-radius: 5px; }
+.ew-heat-name-cell {
+  display: flex; align-items: center; gap: 6px; min-width: 0;
+  height: 22px; padding: 0 6px 0 2px;
+  font-size: 10px; font-weight: 700; color: var(--text);
+  text-align: left;
+}
+.ew-heat-row.is-ind .ew-heat-name-cell {
+  padding-left: 12px; font-weight: 600; color: var(--text-3);
+}
+button.ew-heat-name-cell {
+  appearance: none; background: none; border: 0; border-radius: 5px;
+  font-family: inherit; cursor: pointer; width: 100%;
+}
+button.ew-heat-name-cell:hover { background: var(--surface-2); }
+button.ew-heat-name-cell:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.ew-chev { font-size: 8px; color: var(--text-3); flex: 0 0 auto; }
+.ew-heat-name {
+  min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.ew-heat-cell {
+  height: 22px; border-radius: 3px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 10.5px; font-weight: 700; color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.ew-heat-cell.is-empty { background: var(--surface-2); color: var(--text-3); font-weight: 600; }
+.ew-heat-last {
+  text-align: right; padding-right: 2px;
+  font-size: 10px; font-weight: 800; color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.ew-heat-head .ew-traj-head { text-align: right; padding-right: 2px; }
+.ew-traj {
+  text-align: right; padding-right: 2px;
+  font-size: 9.5px; font-weight: 800; white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.ew-traj.is-up { color: var(--danger); }
+.ew-traj.is-down { color: var(--ok); }
+.ew-traj.is-flat { color: var(--text-3); }
+.ew-dim-field { margin-left: auto; display: flex; align-items: center; gap: 7px; }
+.ew-dim-field > span { font-size: 10.5px; font-weight: 700; color: var(--text-3); white-space: nowrap; }
+.ew-dim-field .slicer-select { padding: 4px 26px 4px 9px; font-size: 11.5px; }
+.ew-note { margin-top: 5px; font-size: 10.5px; line-height: 1.45; }
+
+/* Heat grid: a state on each row, one column per signal, danger hue by
+   share. */
+.heat-table {
+  width: 100%; min-width: 880px; border-collapse: separate; border-spacing: 1px;
+  font-size: 11.5px;
+}
+.heat-table th, .heat-table td { padding: 3px 6px; text-align: center; }
+.heat-table thead { position: sticky; top: 0; z-index: 2; }
+.heat-table thead th {
+  background: var(--surface); color: var(--text-3);
+  font-size: 9.5px; font-weight: 700; line-height: 1.2;
+  vertical-align: bottom; padding-bottom: 5px;
+}
+.heat-table thead th.heat-dim {
+  font-size: 8.5px; letter-spacing: .07em; padding-bottom: 2px;
+  border-bottom: 1px solid var(--border);
+}
+.heat-table th.heat-state, .heat-table th.heat-inc {
+  text-align: left; white-space: nowrap; font-size: 10.5px; font-weight: 700;
+  color: var(--text-3); background: var(--surface); cursor: default;
+}
+.heat-table th.heat-inc { text-align: right; }
+.heat-table tbody th.heat-state {
+  text-align: left; white-space: nowrap; font-size: 11.5px; font-weight: 700;
+  color: var(--text-2); background: transparent; cursor: pointer;
+}
+.heat-table td.heat-cell {
+  font-weight: 700; border-radius: 3px; min-width: 40px;
+  font-variant-numeric: tabular-nums;
+}
+.heat-table td.heat-zero { color: var(--text-3); }
+.heat-table td.heat-inc { text-align: right; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.heat-table tr.is-selected th.heat-state { color: var(--accent); }
+/* Zone rows: a pooled row over its states, folded open on click. */
+.heat-table tbody tr.heat-zone {
+  background: var(--surface-2); cursor: pointer;
+  border-top: 1px solid var(--border-2);
+}
+.heat-table tbody tr.heat-zone:hover { background: var(--surface-3); }
+.heat-table tbody tr.heat-zone th.heat-state {
+  background: transparent; color: var(--text);
+  font-size: 10px; font-weight: 800; letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.heat-table tbody tr.heat-zone td.heat-inc { color: var(--text); font-weight: 800; }
+.heat-table tbody tr.heat-zone td.heat-cell { font-weight: 800; }
+.heat-table tbody tr.heat-zone:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.heat-table tbody tr.heat-zone.is-selected th.heat-state { color: var(--accent); }
+.heat-table tbody tr.heat-state-row th.heat-state { padding-left: 19px; font-weight: 600; }
+.heat-table tbody tr:hover th.heat-state { color: var(--text); }
+.heat-note { margin-top: 5px; font-size: 10.5px; line-height: 1.45; }
+.heat-method {
+  background: none; border: 1px solid var(--border-2); border-radius: 999px;
+  color: var(--text-2); cursor: pointer; font: inherit; font-size: 10px;
+  font-weight: 700; letter-spacing: .02em; padding: 3px 9px; white-space: nowrap;
+}
+.heat-method:hover { color: var(--accent); border-color: var(--accent); }
+
+/* Methodology sheet: opened over the page so the one-screen layout holds. */
+.method-modal {
+  position: fixed; inset: 0; z-index: 60;
+  display: grid; place-items: center; padding: 22px;
+  background: rgba(4, 7, 12, .62); backdrop-filter: blur(2px);
+}
+.method-modal[hidden] { display: none; }
+.method-panel {
+  display: flex; flex-direction: column;
+  width: min(940px, 100%); max-height: 88vh;
+  background: var(--surface); color: var(--text-2);
+  border: 1px solid var(--border-2); border-radius: 14px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .45);
+}
+.method-panel:focus { outline: none; }
+.method-head {
+  display: flex; align-items: flex-start; gap: 16px;
+  padding: 16px 20px 12px; border-bottom: 1px solid var(--border);
+}
+.method-head h2 { margin: 0; font-size: 15px; font-weight: 800; color: var(--text); }
+.method-head p { margin: 3px 0 0; font-size: 11px; color: var(--text-3); }
+.method-close {
+  margin-left: auto; background: none; border: 1px solid var(--border-2);
+  border-radius: 7px; color: var(--text-3); cursor: pointer;
+  font-size: 13px; line-height: 1; padding: 5px 8px;
+}
+.method-close:hover { color: var(--text); border-color: var(--text-3); }
+.method-body {
+  overflow: auto; padding: 4px 22px 24px;
+  font-size: 12.5px; line-height: 1.6;
+}
+.method-body h3 {
+  margin: 22px 0 7px; font-size: 10px; font-weight: 800; letter-spacing: .09em;
+  text-transform: uppercase; color: var(--text-3);
+}
+.method-body p { margin: 0 0 9px; }
+.method-body ul, .method-body ol { margin: 0 0 10px; padding-left: 18px; }
+.method-body li { margin-bottom: 5px; }
+.method-body strong { color: var(--text); font-weight: 700; }
+.method-body code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px; background: var(--surface-2); border-radius: 4px; padding: 1px 5px;
+}
+.method-body a { color: var(--accent); }
+.method-formula {
+  margin: 4px 0 12px; padding: 10px 12px; border-radius: 8px;
+  background: var(--surface-2); border: 1px solid var(--border);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px; color: var(--text);
+}
+.method-body table { width: 100%; border-collapse: collapse; margin: 2px 0 12px; }
+.method-body th, .method-body td {
+  padding: 5px 9px; text-align: left; vertical-align: top;
+  border-bottom: 1px solid var(--border); font-size: 11.5px;
+}
+.method-body th { color: var(--text-3); font-size: 9.5px; letter-spacing: .07em; text-transform: uppercase; }
+.method-body td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.method-body td.dim { color: var(--text); font-weight: 700; white-space: nowrap; }
+.method-band {
+  display: inline-block; width: 34px; height: 13px; border-radius: 3px;
+  border: 1px solid var(--border-2); vertical-align: -2px;
+}
+.method-body .muted { color: var(--text-3); }
+#page-tension .card-head .seg { flex: 0 0 auto; margin-left: auto; }
+#page-tension .card-head .card-hint { flex-basis: 100%; }
+
+/* Same bar markup, stacked: label and value on one line, the track running
+   the full width of the card beneath it. */
+#page-tension .bar-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "label value" "track track";
+  align-items: center; gap: 5px 10px;
+  padding: 5px 7px 7px;
+}
+#page-tension .bar-label {
+  grid-area: label; white-space: normal; overflow: visible;
+  text-overflow: clip; line-height: 1.25; font-size: 11.5px;
+}
+#page-tension .bar-value { grid-area: value; font-size: 11.5px; }
+#page-tension .bar-track { grid-area: track; height: 8px; }
+
+/* A filtered slice leaves only a handful of forms; the rows share the
+   card's height so the last bar sits on the base however few there are. */
+#page-tension .tension-three .card {
+  display: flex; flex-direction: column; min-height: 0;
+}
+#page-tension .tension-three .bar-rows { flex: 1 1 auto; justify-content: space-between; }
+.tension-three { display: grid; grid-template-columns: 1fr; gap: 12px; }
+@media (min-width: 1024px) {
+  .tension-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* =====================================================================
+   ONE SCREEN PER PAGE
+   The window is the layout. The header and filter strip take a fixed
+   slice, each page divides the rest into bands, and long lists scroll
+   inside their own card. Below 1080px, or in a short window, the
+   document scrolls normally the way a phone needs it to.
+   ===================================================================== */
+@media (min-width: 1024px) and (min-height: 640px) {
+  html, body { height: 100%; }
+  body {
+    height: 100dvh; overflow: hidden;
+    display: flex; flex-direction: column;
+  }
+  .app-header, .filters, .cf-bar { flex: 0 0 auto; }
+  .app-header { position: static; }
+
+  main.page {
+    flex: 1 1 auto; min-height: 0;
+    padding: 10px 0 12px;
+    overflow-y: auto; overflow-x: hidden;
+    scrollbar-width: thin;
+  }
+  .page-inner { height: 100%; min-height: 0; align-content: stretch; gap: 10px; }
+  .page-inner > * { min-height: 0; }
+
+  /* Overview: map and summary rail above, zones and trend below, then the
+     state league. The first two bands keep their natural heights and the
+     page scrolls to the league rather than squeezing ten rows into a
+     sliver. */
+  #page-overview .page-inner {
+    display: grid; grid-template-rows: auto;
+    height: auto; min-height: 0;
+  }
+  /* The two older bands keep their measured heights and the league runs
+     below them at its natural size, so the page scrolls a little instead
+     of crushing ten rows into the sliver that was left. */
+  .overview-grid {
+    height: auto;
+    grid-template-rows: clamp(360px, 60vh, 640px) auto;
+    align-content: start;
+  }
+  .hero { display: flex; flex-direction: column; min-height: 0; }
+  .hero .map-wrap { display: flex; flex: 1 1 auto; min-height: 0; }
+  .hero #map {
+    flex: 1 1 auto; height: auto; min-height: 200px;
+    aspect-ratio: auto;   /* the grid row is the height here */
+  }
+  .insight { min-height: 0; overflow: hidden; }
+  .lower-grid { min-height: 0; }
+  .lower-grid > .card { overflow: hidden; }
+  .zone-rows { overflow-y: auto; scrollbar-width: thin; }
+  .insight .bar-rows { overflow-y: auto; scrollbar-width: thin; }
+  .insight > .card:last-child { overflow: hidden; }
+
+  /* Tension is a stack of bands that adds up to the window; every long
+     list scrolls inside its own card, so the page itself never scrolls. */
+  #page-tension .page-inner {
+    display: grid; grid-template-rows: auto minmax(0, 1fr);
+    height: 100%; min-height: 0; overflow: hidden;
+  }
+  #page-tension .tension-view { height: 100%; gap: 10px; align-content: stretch; }
+  /* The trend reads as a strip, not a wall: the band is given one height
+     and the page keeps its figures and states-to-watch at the top. */
+  #page-tension .tension-view.is-ew { grid-template-rows: auto auto 330px; align-content: start; }
+  /* The four figures run as one inline row here, as on the Threat page. */
+  #page-tension .kpi { display: flex; align-items: baseline; gap: 9px; padding: 6px 12px 7px; }
+  #page-tension .kpi-value { margin: 0; font-size: 21px; }
+  #page-tension .kpi-label { margin: 0; white-space: nowrap; }
+  #page-tension .kpi-sub { display: none; }
+  /* Tighter cards and a smaller level switch leave the matrix more room
+     for rows inside the same band. */
+  #page-tension .card { padding: 10px 12px 11px; }
+  #page-tension .card-head .seg { padding: 2px; gap: 3px; }
+  #page-tension .card-head .seg-btn { padding: 3px 9px; font-size: 11px; }
+  #page-tension .page-inner > * { margin-bottom: 0; }
+  #page-tension .grid-2 { grid-template-rows: minmax(0, 1fr); min-height: 0; }
+  #page-tension .grid-2 > .card { min-height: 0; }
+  #page-tension .tension-three { min-height: 0; }
+  /* The heat grid keeps its numbers and drops the running commentary;
+     the note below the table carries the essentials. */
+  #page-tension .chart-card .trend-box { height: auto; min-height: 0; }
+  #page-tension .tension-view > section.card { display: flex; flex-direction: column; }
+  #page-tension .tension-view > section.card .table-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; }
+  /* The watch strip is a row of figures, not a table: let it size itself. */
+  #page-tension .tension-view.is-ew > .ew-watch { display: flex; flex-direction: column; }
+  #page-tension .tension-three .card { overflow: hidden; }
+  #page-tension .tension-three .bar-rows { overflow-y: auto; }
+
+}
+
+/* Narrow laptops: keep the header on one line and the subtitle off it. */
+@media (max-width: 1200px) and (min-width: 641px) {
+  .brand-copy span { display: none; }
+  .header-right { gap: 8px; }
+  .tab { padding: 6px 10px; font-size: 12px; }
+}
+/* Scrollers inside cards: a quiet 8px bar instead of the OS slab. */
+.bar-rows::-webkit-scrollbar,
+.zone-rows::-webkit-scrollbar,
+.table-scroll::-webkit-scrollbar,
+.state-list::-webkit-scrollbar { width: 8px; height: 8px; }
+.bar-rows::-webkit-scrollbar-thumb,
+.zone-rows::-webkit-scrollbar-thumb,
+.table-scroll::-webkit-scrollbar-thumb,
+.state-list::-webkit-scrollbar-thumb { background: var(--border-2); border-radius: 999px; }
+.bar-rows::-webkit-scrollbar-track,
+.zone-rows::-webkit-scrollbar-track,
+.table-scroll::-webkit-scrollbar-track,
+.state-list::-webkit-scrollbar-track { background: transparent; }
+
+/* Short laptop screens: the explainer is the first thing to go. */
+@media (min-width: 1024px) and (max-height: 820px) {
+  #page-overview .signals-note { display: none; }
+  .brand-copy span { display: none; }
+  .hero-head { padding: 9px 14px 6px; }
+  .page { padding: 8px 0 10px; }
+}
+#page-analysis { padding-top: 0; }
+#page-analysis { padding-top: 0; }
+#page-analysis .page-inner { height: auto; }
+
+.story-chapter { display: none; }
+.story-chapter.is-active { display: block; }
+.chapter-head { display: flex; align-items: flex-start; gap: 12px; }
+.chapter-num {
+  flex: 0 0 auto; margin-top: 1px; padding: 3px 7px; border-radius: 7px;
+  background: var(--accent-soft); color: var(--accent);
+  font-size: 10.5px; font-weight: 800; letter-spacing: .04em;
+  font-variant-numeric: tabular-nums;
+}
+.chapter-copy { min-width: 0; }
+.chapter-title { font-size: 17px; font-weight: 800; letter-spacing: -.012em; color: var(--text); }
+.chapter-lede {
+  margin-top: 6px; max-width: 88ch;
+  font-size: 12.5px; line-height: 1.65; color: var(--text-2);
+}
+.chapter-stamp { margin-top: 5px; font-size: 11px; }
+
+
+
+/* Each chapter's long list scrolls inside its card, not with the page. */
+.story-chapter .table-scroll { max-height: 460px; overflow: auto; }
+.story-chapter .table-scroll thead th { position: sticky; top: 0; z-index: 2; }
+
+#chapter-tension .tension-view { display: grid; gap: 12px; align-content: start; }
+#chapter-tension .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (min-width: 860px) {
+  #chapter-tension .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+/* Three figures: stacked two-up, the last one takes the full width. */
+@media (max-width: 859px) {
+  #chapter-tension .kpi-grid .kpi:last-child { grid-column: 1 / -1; }
+}
+#chapter-tension .ew-chart { display: flex; flex-direction: column; }
+
+/* 01 Pressure, plain figures: one type scale and no accent colour, so the
+   numbers read as data rather than as alerts. */
+#chapter-tension .kpi {
+  padding: 9px 12px 10px; border-radius: 10px;
+}
+#chapter-tension .kpi-value {
+  margin-top: 2px; font-size: 19px; font-weight: 600;
+  letter-spacing: -.015em; color: var(--text);
+}
+#chapter-tension .kpi-label {
+  margin-top: 1px; font-size: 10.5px; font-weight: 600;
+  letter-spacing: 0; color: var(--text-2);
+}
+#chapter-tension .kpi-sub {
+  margin-top: 1px; font-size: 10px; font-weight: 500; color: var(--text-3);
+}
+
+/* 03 Comparison opens on the same plain figures as chapter 01. */
+#chapter-compare .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (min-width: 860px) {
+  #chapter-compare .kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+#chapter-compare .kpi { padding: 9px 12px 10px; border-radius: 10px; }
+#chapter-compare .kpi-value {
+  margin-top: 2px; font-size: 19px; font-weight: 600;
+  letter-spacing: -.015em; color: var(--text);
+}
+#chapter-compare .kpi-label {
+  margin-top: 1px; font-size: 10.5px; font-weight: 600;
+  letter-spacing: 0; color: var(--text-2);
+}
+#chapter-compare .kpi-sub {
+  margin-top: 1px; font-size: 10px; font-weight: 500; color: var(--text-3);
+}
+
+/* 02 Who acts: the same plain figures as chapters 01 and 03. */
+#chapter-actors .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (min-width: 860px) {
+  #chapter-actors .kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+#chapter-actors .kpi { padding: 9px 12px 10px; border-radius: 10px; }
+#chapter-actors .kpi-value {
+  margin-top: 2px; font-size: 19px; font-weight: 600;
+  letter-spacing: -.015em; color: var(--text);
+}
+#chapter-actors .kpi-label {
+  margin-top: 1px; font-size: 10.5px; font-weight: 600;
+  letter-spacing: 0; color: var(--text-2);
+}
+#chapter-actors .kpi-sub {
+  margin-top: 1px; font-size: 10px; font-weight: 500; color: var(--text-3);
+}
+
+/* Watch first: the rank numbers go, the state leads, the share follows in
+   the same colour and weight as the rest of the text. */
+#chapter-tension .ew-tile { padding: 4px 12px; gap: 1px; }
+#chapter-tension .ew-tile:first-child { padding-left: 2px; }
+#chapter-tension .ew-rank { display: none; }
+#chapter-tension .ew-state {
+  font-size: 11.5px; font-weight: 600; letter-spacing: 0; color: var(--text);
+}
+#chapter-tension .ew-line { gap: 7px; }
+#chapter-tension .ew-score {
+  font-size: 13px; font-weight: 600; color: var(--text-2);
+}
+#chapter-tension .ew-score small { font-size: 9.5px; font-weight: 600; margin-left: 0; }
+#chapter-tension .ew-why { font-size: 10px; font-weight: 500; color: var(--text-3); }
+
+#chapter-money .fin-grid { align-items: stretch; }
+#chapter-money .fin-plot { min-height: 300px; }
+#chapter-money .fin-rank { max-height: none; overflow: hidden; justify-content: space-between; }
+
+/* One screen per step: the active chapter fills the window, and only its
+   long lists scroll, inside their own cards. Narrow or short windows keep
+   the normal document scroll. */
+@media (min-width: 1024px) and (min-height: 640px) {
+  #page-analysis { display: flex; flex-direction: column; overflow: hidden; }
+  #page-analysis .story-chapter.is-active { flex: 1 1 auto; min-height: 0; }
+  #page-analysis .story-chapter.is-active > .page-inner {
+    height: 100%; min-height: 0; overflow-y: auto; scrollbar-width: thin;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  #page-analysis .story-chapter > .page-inner > * { min-height: 0; }
+  #page-analysis .story-chapter .chapter-head { flex: 0 0 auto; }
+  #page-analysis .story-chapter .chapter-lede { max-width: none; }
+
+  /* Cards keep their natural height; only the lists inside them scroll. */
+  #page-analysis .story-chapter .card { display: flex; flex-direction: column; flex: 0 0 auto; }
+  #page-analysis .story-chapter .card > .table-scroll {
+    flex: 0 0 auto; max-height: 240px; overflow: auto;
+  }
+
+  /* 01 Pressure: figures, watch strip, the weekly chart, then the tables. */
+  #chapter-tension .chapter-lede { display: none; }
+  #chapter-tension .kpi-grid { flex: 0 0 auto; }
+  #chapter-tension .ew-watch { flex: 0 0 auto; }
+  #chapter-tension .tension-view.is-ew {
+    flex: 1 1 auto; min-height: 320px;
+    grid-template-rows: auto auto 340px;
+  }
+  #chapter-tension .ew-rows { max-height: none; }
+  #chapter-tension .ew-note { display: none; }
+
+  /* 02 Who acts: one long list takes the window and scrolls inside. */
+  #chapter-actors > .page-inner { overflow: hidden; }
+  #chapter-actors .card { flex: 1 1 auto; min-height: 0; }
+  #chapter-actors .card > .table-scroll { flex: 1 1 auto; max-height: none; min-height: 0; }
+  #page-analysis #chapter-actors .kpi-grid { flex: 0 0 auto; }
+
+  /* 03 Differences: the short list fits whole, the long state list scrolls. */
+  #page-analysis #chapter-compare .kpi-grid { flex: 0 0 auto; }
+  #page-analysis #chapter-compare .card > .table-scroll { max-height: none; }
+  #page-analysis #chapter-compare .signals-card > .table-scroll { max-height: 240px; overflow: auto; }
+
+  /* 04 Money: figures, then plot and ranking. */
+  #chapter-money .fin-kpis { flex: 0 0 auto; }
+  #chapter-money .fin-grid { flex: 0 0 auto; align-items: stretch; }
+  #chapter-money .fin-card { min-height: 0; }
+  #chapter-money .fin-plot { min-height: clamp(220px, 30vh, 320px); }
+  #chapter-money .fin-rank { max-height: none; overflow: hidden; }
+}
