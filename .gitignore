@@ -10,5 +10,16 @@ server.pid
 .freebuff/
 .cloud-attachments/
 
+# Python bytecode
+__pycache__/
+*.pyc
+
+# Scraper caches (rebuilt by scrape_newstand.py / scrape_epapers.py)
+newstand-cache.json
+epaper-cache.json
+
 # Working screenshots from local checks
+screenshots/
 shot-*.png
+map-*.png
+label-count-*.png

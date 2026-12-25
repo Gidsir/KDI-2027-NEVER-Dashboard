@@ -1,0 +1,1115 @@
+// map.js - Leaflet national map, state labels, hover cards and the LGA drill-down.
+// Split out of dashboard.html; classic scripts share one global scope,
+// so load order in dashboard.html matters.
+
+// ============================================================
+// 2. Leaflet Map Initialization
+// ============================================================
+// Continuous zoom (zoomSnap 0): fitBounds is only as tight as the snap it
+// rounds down to, so any snapping left the national frame floating with a
+// margin instead of filling the canvas. It also keeps a zone's ~6.7 fit
+// from rounding back to the national zoom.
+const map = L.map('map', {
+  zoomControl: true, zoomSnap: 0, zoomDelta: 0.5,
+  attributionControl: false   // no tile provider to credit
+}).setView([9.0820, 8.6753], 6);
+
+// fitBounds() animates, and an animated transition that never completes
+// leaves the view stuck at the old zoom. That is not hypothetical here:
+// in a window where Leaflet's animations are suppressed, the initial
+// Nigeria fit silently no-ops. So issue the animated fit for the normal
+// case, then verify the view actually reached the zoom the bounds imply
+// and snap it non-animated if it fell short. The token stops a stale
+// timer from yanking the map after a newer fit has already run.
+let fitToken = 0;
+// The bounds the current view was fitted to, plus the centre and zoom that
+// fit produced. A container resize reuses them, and comparing the live view
+// against them says whether the user has panned or zoomed since.
+let mapFitBounds = null;
+let mapFitOpts = null;
+// A fit is our framing, not the user's, so a pan or zoom they start is
+// recorded and a later resize holds their view instead of snapping back.
+// The record comes from the pointer/wheel itself, not from Leaflet's
+// dragstart/zoomstart: our own fit animations fire those after moveMap()
+// has unwound, which made every programmatic frame look like a user move.
+let mapUserMoved = false;
+let mapProgrammatic = 0;
+function moveMap(fn) {
+  mapProgrammatic++;
+  try { fn(); } finally { mapProgrammatic--; }
+}
+map.getContainer().addEventListener('pointerdown', () => { mapUserMoved = true; }, { passive: true });
+map.getContainer().addEventListener('wheel', () => { mapUserMoved = true; }, { passive: true });
+
+function fitBoundsRobust(bounds, opts) {
+  opts = opts || {};
+  const token = ++fitToken;
+  mapFitBounds = bounds;
+  mapFitOpts = { maxZoom: opts.maxZoom };
+  mapUserMoved = false;
+  moveMap(() => map.fitBounds(bounds, opts));
+
+  // Mirror fitBounds' own target: the zoom these bounds imply, capped
+  // by maxZoom, and the bounds centre it pans to.
+  const target = Math.min(
+    map.getBoundsZoom(bounds),
+    opts.maxZoom != null ? opts.maxZoom : Infinity
+  );
+  const targetCenter = bounds.getCenter();
+
+  setTimeout(() => {
+    if (token !== fitToken) return; // a newer fit superseded this one
+
+    // Compare in pixels, not degrees: a sub-pixel offset is rounding,
+    // a real miss is the view still sitting at the previous framing.
+    const size = map.getSize();
+    const px = map.latLngToContainerPoint(targetCenter);
+    const offCentre = Math.hypot(px.x - size.x / 2, px.y - size.y / 2);
+    if (Math.abs(map.getZoom() - target) > 0.01 || offCentre > 2) {
+      moveMap(() => map.setView(targetCenter, target, { animate: false }));
+    }
+    // The fit is now at its final frame; place labels again once the DOM
+    // has caught up with it.
+    scheduleMapLayout(200);
+  }, 350);
+}
+
+// Label placement reads pixel geometry, which is briefly wrong while a
+// map fit or zoom is still in flight: the view reports its final zoom and
+// centre at once, but the drawn SVG and labels only catch up a moment
+// later. A layout that runs in that window sees labels outside the box and
+// drops them, and no later pass puts them back. Every layout trigger
+// therefore also queues one settled pass.
+let mapLayoutTimer = null;
+function scheduleMapLayout(delay) {
+  clearTimeout(mapLayoutTimer);
+  mapLayoutTimer = setTimeout(() => {
+    mapLayoutTimer = null;
+    if (!map) return;
+    if (drilledState) layoutLgaLabels(); else layoutStateLabels();
+  }, delay == null ? 200 : delay);
+}
+
+// A box change keeps Leaflet's old zoom, so the country either floats in a
+// wide empty frame or overflows a short one. Re-fit the bounds the view
+// came from; if the user has moved since, hold their centre and zoom.
+// Leaflet's own window-resize handler invalidates and re-centres before
+// this runs, so live geometry cannot tell whether the view is still ours:
+// only a real pointer/wheel gesture on the map does.
+function frameMapIfNeeded() {
+  if (!map) return;
+  const center = map.getCenter();
+  const zoom = map.getZoom();
+  map.invalidateSize();
+  if (!mapUserMoved && mapFitBounds) {
+    fitBoundsRobust(mapFitBounds, mapFitOpts || {});
+  } else {
+    moveMap(() => map.setView(center, zoom, { animate: false }));
+  }
+  if (drilledState) layoutLgaLabels(); else layoutStateLabels();
+  scheduleMapLayout(200);
+}
+
+let mapSettleTimer = null;
+function handleMapResize() {
+  frameMapIfNeeded();
+  // A big viewport jump crosses a media query, so the box the observer
+  // first reports is not always the settled one. Frame again on the final
+  // size; a no-op when nothing moved.
+  clearTimeout(mapSettleTimer);
+  mapSettleTimer = setTimeout(frameMapIfNeeded, 260);
+}
+
+// The map deliberately carries no tile basemap: the gradient on #map is the
+// backdrop, so there is nothing to fetch and nothing to fail offline.
+
+// Continuous ramp. A polygon's colour is its own count measured against
+// the largest count currently on the map — not a band it happens to fall
+// into — so 96 and 104 come out a shade apart instead of identical.
+const RAMP = [
+  [0.00, [13, 148, 136]],  // teal
+  [0.38, [217, 119, 6]],   // amber
+  [0.70, [234, 88, 12]],   // orange
+  [1.00, [225, 29, 72]]    // crimson
+];
+let lgaValueMax = 0;     // largest LGA count, while drilled
+
+// One reusable hover card for the states; its content is rebuilt on each
+// mouseover so it always reflects the current filters.
+const stateTip = L.tooltip({
+  className: 'state-tip', direction: 'top', offset: [0, -10],
+  opacity: 1, interactive: false
+});
+
+function rampColor(t) {
+  t = Math.max(0, Math.min(1, t));
+  for (let i = 1; i < RAMP.length; i++) {
+    const a = RAMP[i - 1], b = RAMP[i];
+    if (t <= b[0]) {
+      const k = (t - a[0]) / (b[0] - a[0]);
+      return '#' + a[1].map((v, j) => {
+        const c = Math.round(v + (b[1][j] - v) * k);
+        return c.toString(16).padStart(2, '0');
+      }).join('');
+    }
+  }
+  return '#E11D48';
+}
+
+function maxOf(obj) {
+  let m = 0;
+  Object.keys(obj || {}).forEach(k => { if (obj[k] > m) m = obj[k]; });
+  return m;
+}
+
+function setLegendMax(v) {
+  const el = document.getElementById('legend-max');
+  if (el) el.textContent = (v || 0).toLocaleString();
+}
+function setLegendTitle(t) {
+  const el = document.getElementById('legend-title');
+  if (el) el.textContent = t;
+}
+
+// The state fill shows severity, not the raw count: the same 0–100 score
+// the hover card prints (half incidents, half deaths, each against the
+// busiest state in the current selection). A state with no records keeps
+// the "No data" grey.
+function stateScore(name) {
+  const d = mapData();
+  const inc = d.stateIncidents[name] || 0;
+  const fat = d.stateFatalities[name] || 0;
+  if (!inc && !fat) return 0;
+  const scale = threatScale();
+  return threatScore(inc, fat, scale.inc, scale.fat);
+}
+function getColor(score) {
+  if (!score) return '#1E293B';
+  return rampColor(score / 100);
+}
+
+// ============================================================
+// 3. Small helpers
+// ============================================================
+// Splits multi-value cells: "Physical Assault, Kidnapping" -> two counts.
+function splitList(value) {
+  return String(value || '')
+    .split(',')
+    .map(s => s.trim())
+    .filter(Boolean);
+}
+
+function countInto(bucket, key) {
+  if (!key) return;
+  bucket[key] = (bucket[key] || 0) + 1;
+}
+
+// Returns [label, value] pairs sorted by value, folding the tail into "Other".
+// limit <= 1 is used for "find the top entry", where folding would be wrong.
+function topEntries(bucket, limit) {
+  const all = Object.entries(bucket).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  if (limit <= 1) return all.slice(0, limit);
+  if (all.length <= limit) return all;
+  const head = all.slice(0, limit - 1);
+  const tail = all.slice(limit - 1).reduce((sum, [, v]) => sum + v, 0);
+  return head.concat([['Other', tail]]);
+}
+
+// Sheet dates are M/D/YYYY — never pass them straight to `new Date()`
+// or the browser may read them as D/M and shift the range.
+function parseSheetDate(value) {
+  const p = String(value || '').trim().split('/');
+  if (p.length !== 3) return null;
+  const m = +p[0], d = +p[1], y = +p[2];
+  if (!m || !d || !y) return null;
+  return new Date(y, m - 1, d);
+}
+
+function formatRange(dates) {
+  const valid = dates.filter(Boolean).sort((a, b) => a - b);
+  if (!valid.length) return '';
+  const fmt = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  return fmt.format(valid[0]) + ' — ' + fmt.format(valid[valid.length - 1]);
+}
+
+// Load Nigeria States GeoJSON.
+// NOTE: the geoBoundaries GitHub URL serves a 131-byte Git LFS *pointer*
+// (res.json() never resolves), so we load the local copy first and only
+// fall back to the remote source if that fails.
+const GEOJSON_SOURCES = [
+  'nga_states.geojson',
+  'https://media.githubusercontent.com/media/wmgeolab/geoBoundaries/9469f09/releaseData/gbOpen/NGA/ADM1/geoBoundaries-NGA-ADM1_simplified.geojson'
+];
+
+function loadGeoJson(sources) {
+  const [url, ...rest] = sources;
+  if (!url) {
+    document.getElementById('map-error').classList.remove('hidden');
+    return Promise.reject(new Error('No GeoJSON source available'));
+  }
+  return fetch(url)
+    .then(res => {
+      if (!res.ok) throw new Error('HTTP ' + res.status + ' for ' + url);
+      return res.text();
+    })
+    .then(txt => {
+      // Guard against Git LFS pointer files being served instead of GeoJSON
+      if (txt.startsWith('version https://git-lfs')) {
+        throw new Error('Git LFS pointer returned for ' + url);
+      }
+      const parsed = JSON.parse(txt);
+      if (!parsed || !Array.isArray(parsed.features)) {
+        throw new Error('Not a FeatureCollection: ' + url);
+      }
+      return parsed;
+    })
+    .catch(err => {
+      console.warn('GeoJSON source failed, trying next:', url, err.message);
+      return loadGeoJson(rest);
+    });
+}
+
+loadGeoJson(GEOJSON_SOURCES)
+  .then(data => {
+    geoLayer = L.geoJson(data, {
+      className: 'state-shape',
+      style: f => {
+        const name = canonicalState(f.properties.shapeName);
+        return {
+          fillColor: getColor(stateScore(name)),
+          weight: 1.5,
+          color: '#FFFFFF',
+          fillOpacity: 0.80
+        };
+      },
+      onEachFeature: (f, layer) => {
+        // Permanent centre label: state name + incident count.
+        layer.bindTooltip(buildMapLabel(f.properties.shapeName), {
+          permanent: true,
+          direction: 'center',
+          className: 'state-label',
+          opacity: 1
+        });
+        // Hover detail. A layer holds one Leaflet tooltip and the permanent
+        // label has it, so the card is a standalone tooltip moved about
+        // instead of a second binding.
+        layer.on('mouseover', e => {
+          stateTip.setLatLng(e.latlng).setContent(buildStateTip(f.properties.shapeName)).addTo(map);
+        });
+        layer.on('mousemove', e => stateTip.setLatLng(e.latlng));
+        layer.on('mouseout', () => {
+          if (map.hasLayer(stateTip)) map.removeLayer(stateTip);
+        });
+        // Click a state: select it first so every card and chart follows,
+        // then drill into its LGAs.
+        layer.on('click', () => {
+          const name = canonicalState(f.properties.shapeName);
+          if (sel.state !== name) {
+            sel.state = name;
+            sel.zone = null;
+            sel.district = null;
+            updateView();
+          }
+          drillInto(name);
+        });
+      }
+    }).addTo(map);
+
+    // Frame the map flush against Nigeria's actual extent — no padding
+    // ring, so the country fills the canvas instead of floating inside it
+    // — then paint once the layer exists so the ramp and its legend span
+    // the real maximum.
+    fitBoundsRobust(geoLayer.getBounds());
+    refreshMap();
+  })
+  .catch(() => { /* loadGeoJson already surfaced the error banner */ });
+
+// The map follows every chart and card, not just the slicers: it reads the
+// cross-filtered aggregate whenever there is one.
+function mapData() {
+  return (view && view.stateIncidents) ? view : live;
+}
+
+// Permanent label: state name and incident count, always visible.
+function buildMapLabel(rawName) {
+  const name = canonicalState(rawName);
+  const incidents = mapData().stateIncidents[name] || 0;
+  const cls = incidents > 0 ? 'cnt' : 'cnt zero';
+  return '<b>' + escHtml(displayState(name)) + '</b>' +
+         '<span class="' + cls + '">' + incidents.toLocaleString() + '</span>';
+}
+
+const STATE_OFFSETS = [[0, 0], [0, -13], [0, 13], [-20, 0], [20, 0],
+                       [-18, -12], [18, -12], [-18, 12], [18, 12],
+                       [0, -27], [0, 27], [-34, -16], [34, -16]];
+// Every southern state keeps its label. They are placed first so the large
+// northern states, which have room to spare, give way rather than the
+// crowded coast.
+function isSouthernState(name) {
+  const zone = zoneOfState(name);
+  return zone === 'South East' || zone === 'South South' || zone === 'South West';
+}
+
+// Label boxes are measured off a hidden copy of the label itself: canvas
+// text metrics ran a few pixels short of the rendered width, and binding a
+// tooltip per candidate (37 states x 13 offsets) stalled the map.
+let stateLabelProbe = null;
+// Every label is measured in one batch: writing and reading the probe per
+// state forced a page reflow 37 times, which made each label pass take
+// seconds.
+function measureStateLabels(names) {
+  if (!stateLabelProbe) {
+    stateLabelProbe = document.createElement('div');
+    stateLabelProbe.style.cssText =
+      'position:absolute;left:-9999px;top:0;visibility:hidden;';
+    document.body.appendChild(stateLabelProbe);
+  }
+  stateLabelProbe.innerHTML = names
+    .map(n => '<div class="leaflet-tooltip state-label">' + buildMapLabel(n) + '</div>')
+    .join('');
+  const kids = stateLabelProbe.children;
+  return names.map((n, i) => ({
+    w: kids[i].offsetWidth + 2,
+    h: kids[i].offsetHeight
+  }));
+}
+
+// A label that had to leave its own outline (see the ring search below)
+// sits over a neighbour's borders, so it gets a faint plate; the plate is a
+// box-shadow, not padding, so the measured box stays the same.
+function bindStateLabel(layer, offset, nudged) {
+  clearLgaLabel(layer);
+  layer.bindTooltip(buildMapLabel(layer.feature.properties.shapeName), {
+    permanent: true, direction: 'center',
+    className: 'state-label' + (nudged ? ' is-nudged' : ''),
+    opacity: 1, offset: offset
+  });
+}
+
+// Place the national labels greedily instead of at a fixed centre. The
+// southern states are small at national zoom, so centred labels overlapped
+// in 24 pairs (Lagos over Ogun, Imo over Abia, Ondo over Osun). Busiest
+// state wins the space; a label that cannot clear its neighbours tries a
+// short offset, and one with no room is dropped — its hover card still
+// names it. Pixel geometry changes with the scale, so this runs again on
+// every zoom, pan, resize and data refresh.
+function layoutStateLabels() {
+  if (!geoLayer || !map.hasLayer(geoLayer)) return;
+  const box = map.getContainer().getBoundingClientRect();
+  // A hidden page has no geometry to place against, and clearing labels
+  // here would leave the map empty until the next event.
+  if (!box.width || !box.height) return;
+
+  const cands = [];
+  geoLayer.eachLayer(layer => {
+    const name = canonicalState(layer.feature.properties.shapeName);
+    const count = mapData().stateIncidents[name] || 0;
+    const pt = map.latLngToContainerPoint(layer.getBounds().getCenter());
+    cands.push({ layer: layer, name: name, count: count,
+                 x: pt.x, y: pt.y, w: 0, h: 0 });
+  });
+  const sizes = measureStateLabels(cands.map(c => c.name));
+  cands.forEach((c, i) => { c.w = sizes[i].w; c.h = sizes[i].h; });
+  // On equal counts the larger state goes first: it has more room to hold
+  // a label, so the tie is settled by what can actually be read.
+  const area = c => {
+    const p = c.layer._path && c.layer._path.getBoundingClientRect();
+    return p ? p.width * p.height : 0;
+  };
+  const south = c => isSouthernState(c.name) ? 1 : 0;
+  // Southern states claim their space before the north, and within the
+  // coast the tightest state picks first: the smallest outline has the
+  // fewest positions open to it, while Lagos or Oyo can shift a little.
+  cands.sort((a, b) => {
+    if (south(a) !== south(b)) return south(b) - south(a);
+    if (south(a)) return area(a) - area(b) || b.count - a.count;
+    return b.count - a.count || area(b) - area(a) || a.name.localeCompare(b.name);
+  });
+
+  const placed = [];
+  const fits = (x, y, w, h, inside) => {
+    const left = x - w / 2, right = x + w / 2;
+    const top = y - h / 2, bottom = y + h / 2;
+    if (left < 2 || right > box.width - 2 ||
+        top < 2 || bottom > box.height - 2) return false;
+    if (!inside(x, y, w, h)) return false;
+    // Five pixels of separation: labels that merely touched (Lagos/Ogun,
+    // Bayelsa/Rivers) read as one run-on name, so a clear gap is required.
+    // Whatever is actually drawn is re-measured and thinned out once every
+    // label is in place.
+    const GAP = 5;
+    return !placed.some(p => left < p.right + GAP && p.left < right + GAP &&
+                             top < p.bottom + GAP && p.top < bottom + GAP);
+  };
+
+  const chosenList = [];
+  cands.forEach(c => {
+    const path = c.layer._path;
+    const own = path && path.getBoundingClientRect();
+    const svg = path && path.ownerSVGElement;
+    const ctm = path && path.getScreenCTM ? path.getScreenCTM() : null;
+    const inv = ctm && ctm.inverse ? ctm.inverse() : null;
+
+    // isPointInFill wants an SVGPoint in the element's own user space.
+    const hit = (x, y) => {
+      if (!path || !inv || !svg || typeof path.isPointInFill !== 'function') return true;
+      const pt = svg.createSVGPoint();
+      pt.x = box.left + x;
+      pt.y = box.top + y;
+      return path.isPointInFill(pt.matrixTransform(inv));
+    };
+    // Three of five sample points have to sit on the state for the label
+    // to read as its own. Requiring the centre alone refused Lagos, whose
+    // centre falls in the lagoon between its islands.
+    const inside = (x, y, w, h) =>
+      (hit(x, y) ? 1 : 0) + (hit(x - w / 4, y) ? 1 : 0) +
+      (hit(x + w / 4, y) ? 1 : 0) + (hit(x, y - h / 4) ? 1 : 0) +
+      (hit(x, y + h / 4) ? 1 : 0) >= 3;
+
+    let chosen = null;
+    for (const off of STATE_OFFSETS) {
+      if (fits(c.x + off[0], c.y + off[1], c.w, c.h, inside)) { chosen = off; break; }
+    }
+    // Nothing wholly inside the state worked. A small state — every one on
+    // the coast, and the FCT — can be narrower than the word it carries, so
+    // the label is allowed to sit a little outside its own outline. Rings
+    // are walked outward nearest-first and the anchor loosens a step at a
+    // time, which names the crowded states without a name landing on
+    // another.
+    let nudged = false;
+    if (!chosen && own) {
+      nudged = true;
+      for (let tol = 10; tol <= 40 && !chosen; tol += 10) {
+        for (let r = 0; r <= 56 && !chosen; r += 2) {
+          const steps = r ? 24 : 1;
+          for (let a = 0; a < steps && !chosen; a++) {
+            const ang = a * 2 * Math.PI / steps;
+            const dx = Math.round(Math.cos(ang) * r);
+            const dy = Math.round(Math.sin(ang) * r);
+            if (fits(c.x + dx, c.y + dy, c.w, c.h, (x, y) =>
+                  x > own.left - box.left - tol && x < own.right - box.left + tol &&
+                  y > own.top - box.top - tol && y < own.bottom - box.top + tol)) {
+              chosen = [dx, dy];
+            }
+          }
+        }
+      }
+    }
+    if (!chosen) { clearLgaLabel(c.layer); return; }
+    bindStateLabel(c.layer, chosen, nudged);
+    chosenList.push(c.layer);
+    placed.push({
+      left: c.x + chosen[0] - c.w / 2, right: c.x + chosen[0] + c.w / 2,
+      top: c.y + chosen[1] - c.h / 2, bottom: c.y + chosen[1] + c.h / 2
+    });
+  });
+
+  // Final guard. Placement works on measured boxes, and a rendered label
+  // can come out a pixel wider; whatever was actually drawn is checked
+  // here, and the lower-priority state of any clashing pair gives way.
+  const drawn = [];
+  chosenList.forEach(layer => {
+    const tip = layer.getTooltip();
+    const el = tip && (tip.getElement ? tip.getElement() : null);
+    const b = el && el.getBoundingClientRect();
+    if (!b) return;
+    // Touching counts as a clash too: two names with no gap between them
+    // read as a single run-on label.
+    const clash = drawn.some(d => b.left < d.right + 1 && d.left < b.right + 1 &&
+                                  b.top < d.bottom + 1 && d.top < b.bottom + 1);
+    if (clash) clearLgaLabel(layer); else drawn.push(b);
+  });
+
+  // Only nodes bound to a layer belong in the pane; a leftover from an
+  // earlier pass would draw a second copy of a label already on the map.
+  const pane = map.getPane('tooltipPane');
+  if (pane) {
+    const live = new Set();
+    geoLayer.eachLayer(l => {
+      const t = l.getTooltip();
+      const el = t && t.getElement && t.getElement();
+      if (el) live.add(el);
+    });
+    pane.querySelectorAll('.state-label').forEach(el => {
+      if (!live.has(el)) el.remove();
+    });
+  }
+}
+
+// Hover card. Four short lines: how much happened, how severe that is on
+// one 0–100 score, then the dominant form, actor and target — the same
+// "dominant" answers the bar cards give, but for this state alone.
+const THREAT_BANDS = [
+  { upTo: 20, label: 'Low', color: '#34D399' },
+  { upTo: 45, label: 'Moderate', color: '#FBBF24' },
+  { upTo: 70, label: 'High', color: '#FB8C4A' },
+  { upTo: 100, label: 'Severe', color: '#FB5C77' }
+];
+
+// One score and one set of bands: the map hover card and the overview
+// league both call these, so the two cannot drift apart.
+function threatScore(inc, fat, maxInc, maxFat) {
+  return Math.round(100 * (0.5 * (inc / Math.max(1, maxInc)) + 0.5 * (fat / Math.max(1, maxFat))));
+}
+function threatBand(score) {
+  return THREAT_BANDS.find(b => score <= b.upTo) || THREAT_BANDS[THREAT_BANDS.length - 1];
+}
+
+// Both the league and the map tooltip scale against the states in the
+// current slicer/filter selection, ignoring a picked state so opening a
+// state does not shrink the list it was picked from. Cached until the
+// view changes; renderLeague passes its own aggregate to avoid a second
+// pass over the rows.
+let threatScaleCache = null;
+function threatScale(agg) {
+  if (!threatScaleCache) {
+    const a = agg || aggOf(['state']);
+    threatScaleCache = {
+      inc: Math.max(1, maxOf(a.stateIncidents)),
+      fat: Math.max(1, maxOf(a.stateFatalities))
+    };
+  }
+  return threatScaleCache;
+}
+
+function topKey(box) {
+  if (!box) return null;
+  let best = null, bestN = -1;
+  Object.keys(box).forEach(k => {
+    if (box[k] > bestN) { bestN = box[k]; best = k; }
+  });
+  return best;
+}
+
+function buildStateTip(rawName) {
+  const name = canonicalState(rawName);
+  const d = mapData();
+  const inc = d.stateIncidents[name] || 0;
+  const fat = d.stateFatalities[name] || 0;
+
+  if (!inc && !fat) {
+    return '<div class="tip-head"><b>' + escHtml(displayState(name)) + '</b></div>' +
+           '<div class="tip-stats"><span>No records in this view</span></div>';
+  }
+
+  // Half the score from incidents and half from deaths, each against the
+  // busiest state for that measure in the current comparison. The league
+  // uses the same scale, so the tooltip and the card always agree.
+  const scale = threatScale();
+  const score = threatScore(inc, fat, scale.inc, scale.fat);
+  const band = threatBand(score);
+
+  const form = topKey(d.stateForms && d.stateForms[name]);
+  const actors = topKey(d.statePerps && d.statePerps[name]);
+  const targets = topKey(d.stateVictims && d.stateVictims[name]);
+
+  return '<div class="tip-head"><b>' + escHtml(displayState(name)) + '</b>' +
+           '<span class="tip-band" style="color:' + band.color + '">' + band.label + '</span>' +
+         '</div>' +
+         '<div class="tip-stats">' +
+           '<span><b>' + inc.toLocaleString() + '</b> incidents</span>' +
+           '<span><b>' + fat.toLocaleString() + '</b> deaths</span>' +
+           '<span>Threat <b>' + score + '</b><small>/100</small></span>' +
+         '</div>' +
+         '<div class="tip-meter"><i style="width:' + score + '%;background:' + band.color + '"></i></div>' +
+         (form ? '<div class="tip-line"><span>Form</span><em>' + escHtml(form) + '</em></div>' : '') +
+         (actors ? '<div class="tip-line"><span>Actors</span><em>' + escHtml(actors) + '</em></div>' : '') +
+         (targets ? '<div class="tip-line"><span>Targets</span><em>' + escHtml(targets) + '</em></div>' : '');
+}
+
+function refreshMap() {
+  if (geoLayer) {
+    // The state ramp runs over the 0–100 severity score, so the key reads
+    // 100 at the red end and 0 at the green end, as the hover card does.
+    setLegendTitle('Severity');
+    setLegendMax(100);
+    geoLayer.eachLayer(layer => {
+      const name = canonicalState(layer.feature.properties.shapeName);
+      layer.setStyle({
+        fillColor: getColor(stateScore(name)),
+        weight: 1.5,
+        color: '#FFFFFF',
+        fillOpacity: 0.80
+      });
+      layer.setTooltipContent(buildMapLabel(layer.feature.properties.shapeName));
+    });
+    layoutStateLabels();
+  }
+  refreshLgaMap();
+  // A chart pick can start a map fit right after this call; the settled
+  // pass redraws any label that the transition briefly hid.
+  scheduleMapLayout(220);
+}
+// ============================================================
+// 3b. LGA drilldown — click a state, zoom in, show its LGAs
+// ============================================================
+// Each state ships as its own GeoJSON under lgas/ (build_lga.py), so a
+// drilldown fetches ~45 KB instead of the 3.7 MB national file. The
+// remote national file is the fallback; it has no state field, so
+// membership is recomputed here from each LGA's mean-vertex centroid.
+// That agrees with shapely's representative_point for 773 of 774
+// polygons — Ngaski is the one concave case whose centroid falls across
+// the border into Niger, so it is pinned to Kebbi explicitly.
+const LGA_REMOTE = 'https://media.githubusercontent.com/media/wmgeolab/geoBoundaries/9469f09/releaseData/gbOpen/NGA/ADM2/geoBoundaries-NGA-ADM2_simplified.geojson';
+const LGA_CENTROID_FIX = { 'Ngaski': 'Kebbi' };
+let lgaRemotePromise = null; // national file, fetched at most once
+
+// LGA counts run far below state counts (max 38, median 2), so the
+// drilldown scales the same ramp to the largest LGA in view rather than
+// reusing the state maximum.
+function getLgaColor(d) {
+  if (!d) return '#1E293B';
+  return rampColor(d / (lgaValueMax || 1));
+}
+
+// An LGA with no records used to be filled #1E293B, which is close to the
+// map's own background: the state then read as a scatter of white hair-
+// lines rather than a set of districts. It now gets a dim slate plate at
+// low opacity, so the tiling is visible and the data still stands out.
+function lgaStyle(count) {
+  const has = count > 0;
+  return {
+    fillColor: has ? getLgaColor(count) : '#465A75',
+    fillOpacity: has ? 0.8 : 0.5,
+    weight: has ? 0.9 : 0.6,
+    color: has ? 'rgba(255,255,255,.55)' : 'rgba(203,213,225,.32)'
+  };
+}
+
+// Hover detail for an LGA. The state map's card is a standalone tooltip
+// rather than a second binding, because a layer holds only one Leaflet
+// tooltip and the permanent label already owns it.
+const lgaTip = L.tooltip({
+  className: 'state-tip lga-tip', direction: 'top', offset: [0, -10],
+  opacity: 1, interactive: false
+});
+
+function buildLgaTip(state, shapeName) {
+  const d = mapData();
+  const key = normKey(state) + '|' + normKey(shapeName);
+  const inc = d.lgaIncidents[key] || 0;
+  const fat = (d.lgaFatalities && d.lgaFatalities[key]) || 0;
+  const stateInc = d.stateIncidents[state] || 0;
+
+  if (!inc && !fat) {
+    return '<div class="tip-head"><b>' + escHtml(shapeName) + '</b>' +
+             '<span class="tip-band" style="color:var(--text-3)">LGA</span>' +
+           '</div>' +
+           '<div class="tip-stats"><span>No records in this view</span></div>';
+  }
+
+  // How much of the state's violence this district carries, which is the
+  // comparison that means something once only one state is on the map.
+  const share = stateInc ? Math.round(100 * inc / stateInc) : 0;
+  const plural = (n, one, many) => (n === 1 ? one : many);
+
+  return '<div class="tip-head"><b>' + escHtml(shapeName) + '</b>' +
+           '<span class="tip-band" style="color:var(--accent)">LGA</span>' +
+         '</div>' +
+         '<div class="tip-stats">' +
+           '<span><b>' + inc.toLocaleString() + '</b> ' + plural(inc, 'incident', 'incidents') + '</span>' +
+           '<span><b>' + fat.toLocaleString() + '</b> ' + plural(fat, 'death', 'deaths') + '</span>' +
+           '<span><b>' + share + '</b><small>% of state</small></span>' +
+         '</div>' +
+         '<div class="tip-meter"><i style="width:' + share + '%;background:var(--accent)"></i></div>';
+}
+
+// Boundary LGA name -> its count under the current slicers.
+function lgaCount(state, shapeName) {
+  return mapData().lgaIncidents[normKey(state) + '|' + normKey(shapeName)] || 0;
+}
+
+function buildLgaLabel(state, shapeName) {
+  const incidents = lgaCount(state, shapeName);
+  const cls = incidents > 0 ? 'cnt' : 'cnt zero';
+  return '<b>' + escHtml(shapeName) + '</b>' +
+         '<span class="' + cls + '">' + incidents.toLocaleString() + '</span>';
+}
+
+function clearLgaLabel(layer) {
+  const old = layer.getTooltip();
+  const oldEl = old && (old.getElement ? old.getElement() : old._container);
+  if (old) layer.unbindTooltip();
+
+  // Leaflet drops the tooltip reference on unbind but leaves the node in
+  // the tooltip pane, so without this every rebind leaks an element —
+  // which showed up as duplicate labels and phantom overlaps.
+  if (oldEl && oldEl.parentNode) oldEl.parentNode.removeChild(oldEl);
+}
+
+// Only the placed label binds: hover is served by the shared card, so a
+// district that keeps a label and one that does not answer a hover alike.
+function bindLgaLabel(layer, state, shapeName, offset) {
+  clearLgaLabel(layer);
+  layer.bindTooltip(buildLgaLabel(state, shapeName), {
+    permanent: true,
+    direction: 'center',
+    className: 'lga-label',
+    opacity: 1,
+    offset: offset || [0, 0]
+  });
+}
+
+// Permanent labels are placed greedily rather than unconditionally.
+// Kano packs 44 LGAs into a small area: labelling every one produced
+// 131 overlapping pairs, and even labelling only the 22 that report
+// incidents left 23. So candidates are sorted by incident count and
+// accepted only while their estimated footprint stays clear of the
+// labels already placed — the busiest LGAs win the space, and anything
+// that does not fit keeps an on-hover label instead. Re-run on zoom,
+// because the pixel geometry that drives the decision changes.
+function layoutLgaLabels() {
+  if (!lgaLayer || !drilledState) return;
+  const state = drilledState;
+  const mapRect = map.getContainer().getBoundingClientRect();
+
+  const cands = [];
+  lgaLayer.eachLayer(layer => {
+    const name = layer.feature.properties.shapeName;
+    const count = lgaCount(state, name);
+    if (count <= 0) { clearLgaLabel(layer); return; }
+    cands.push({ layer, name, count });
+  });
+
+  cands.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+
+  // Two passes. First every candidate gets its plain centred label —
+  // that preserves the placements the simple packer already earned.
+  // Only then do the leftovers try pixel offsets, so an offset can
+  // never crowd out a later centre label (it did once: Garun Malam's
+  // displaced box pushed Kura off its own centre spot). An offset is
+  // accepted only while the label still touches its own polygon,
+  // otherwise it would read as naming the neighbour it landed on.
+  const OFFSETS = [[0, 30], [0, -30], [-38, 0], [38, 0],
+                   [-30, 26], [30, 26], [-30, -26], [30, -26]];
+
+  // Boxes already committed, in placement order.
+  const placed = [];
+
+  const ownRectOf = c => {
+    const p = c.layer._path;
+    return p ? p.getBoundingClientRect() : null;
+  };
+
+  const fits = (b, ownRect) => {
+    const inside = b.left >= mapRect.left + 2 && b.right <= mapRect.right - 2 &&
+                   b.top >= mapRect.top + 2 && b.bottom <= mapRect.bottom - 2;
+    if (!inside) return false;
+    const clash = placed.some(p => b.left < p.right && p.left < b.right &&
+                                  b.top < p.bottom && p.top < b.bottom);
+    if (clash) return false;
+    return !ownRect ||
+      (b.left < ownRect.right && ownRect.left < b.right &&
+       b.top < ownRect.bottom && ownRect.top < b.bottom);
+  };
+
+  const rectOf = layer => {
+    const tip = layer.getTooltip();
+    const el = tip && (tip.getElement ? tip.getElement() : null);
+    return el ? el.getBoundingClientRect() : null;
+  };
+
+  // Pass 1: centred labels only.
+  const leftover = [];
+  cands.forEach(c => {
+    bindLgaLabel(c.layer, state, c.name, [0, 0]);
+    const b = rectOf(c.layer);
+    if (b && fits(b, ownRectOf(c))) placed.push(b);
+    else leftover.push(c);
+  });
+
+  // Pass 2: offsets for whatever pass 1 could not place.
+  leftover.forEach(c => {
+    const ownRect = ownRectOf(c);
+    let accepted = false;
+    for (const off of OFFSETS) {
+      bindLgaLabel(c.layer, state, c.name, off);
+      const b = rectOf(c.layer);
+      if (b && fits(b, ownRect)) { placed.push(b); accepted = true; break; }
+    }
+    if (!accepted) clearLgaLabel(c.layer);
+  });
+}
+
+// Mirrors slug() in build_lga.py so the filenames line up.
+function stateSlug(name) {
+  return name.toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+function outerRingOf(geom) {
+  if (geom.type === 'Polygon') return geom.coordinates[0];
+  let best = geom.coordinates[0][0];
+  geom.coordinates.forEach(poly => { if (poly[0].length > best.length) best = poly[0]; });
+  return best;
+}
+
+function meanVertex(ring) {
+  let x = 0, y = 0;
+  ring.forEach(p => { x += p[0]; y += p[1]; });
+  return [x / ring.length, y / ring.length];
+}
+
+// Ray casting — verified to match shapely for all 774 LGAs here.
+function pointInRing(pt, ring) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const xi = ring[i][0], yi = ring[i][1];
+    const xj = ring[j][0], yj = ring[j][1];
+    if ((yi > pt[1]) !== (yj > pt[1]) &&
+        pt[0] < (xj - xi) * (pt[1] - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+function stateRings(state) {
+  const rings = [];
+  if (!geoLayer) return rings;
+  geoLayer.eachLayer(l => {
+    if (!l.feature || canonicalState(l.feature.properties.shapeName) !== state) return;
+    const g = l.feature.geometry;
+    (g.type === 'Polygon' ? [g.coordinates] : g.coordinates).forEach(p => rings.push(p[0]));
+  });
+  return rings;
+}
+
+// Frame one geopolitical zone: the union of its states' polygons.
+function fitToZone(zone) {
+  if (!geoLayer || !zone) return;
+  const bounds = L.latLngBounds([]);
+  geoLayer.eachLayer(l => {
+    if (!l.feature) return;
+    if (zoneOfState(canonicalState(l.feature.properties.shapeName)) === zone) {
+      bounds.extend(l.getBounds());
+    }
+  });
+  if (bounds.isValid()) fitBoundsRobust(bounds.pad(0.04));
+}
+
+// Frame one senatorial district: the union of its LGAs. The LGA layer is
+// already on screen when districts are listed (a state is selected), but
+// the file may still be in flight, so fall back to measuring it directly.
+function fitToDistrict(state, district) {
+  if (!state || !district) return;
+
+  const boundsOf = layer => {
+    const b = L.latLngBounds([]);
+    layer.eachLayer(l => {
+      if (!l.feature) return;
+      if (districtFor(state, l.feature.properties.shapeName) === district) {
+        b.extend(l.getBounds());
+      }
+    });
+    return b;
+  };
+  const apply = b => {
+    if (b.isValid()) fitBoundsRobust(b.pad(0.08), { maxZoom: 11 });
+  };
+
+  if (lgaLayer) { apply(boundsOf(lgaLayer)); return; }
+
+  loadLgaGeo(state)
+    .then(fc => apply(boundsOf(L.geoJson(fc))))
+    .catch(() => { /* keep the current view if the file is unavailable */ });
+}
+
+function findStateFeature(state) {
+  let found = null;
+  if (!geoLayer) return null;
+  geoLayer.eachLayer(l => {
+    if (l.feature && canonicalState(l.feature.properties.shapeName) === state) found = l.feature;
+  });
+  return found;
+}
+
+function loadLgaRemote() {
+  if (!lgaRemotePromise) {
+    lgaRemotePromise = fetch(LGA_REMOTE)
+      .then(res => { if (!res.ok) throw new Error('HTTP ' + res.status); return res.text(); })
+      .then(txt => {
+        if (txt.startsWith('version https://git-lfs')) throw new Error('Git LFS pointer');
+        const parsed = JSON.parse(txt);
+        if (!parsed || !Array.isArray(parsed.features)) throw new Error('Not a FeatureCollection');
+        return parsed;
+      })
+      .catch(err => { lgaRemotePromise = null; throw err; });
+  }
+  return lgaRemotePromise;
+}
+
+function loadLgaGeo(state) {
+  if (lgaCache[state]) return Promise.resolve(lgaCache[state]);
+
+  const localUrl = 'lgas/' + stateSlug(state) + '.geojson';
+  return fetch(localUrl)
+    .then(res => {
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.text();
+    })
+    .then(txt => {
+      if (txt.startsWith('version https://git-lfs')) throw new Error('Git LFS pointer');
+      const parsed = JSON.parse(txt);
+      if (!parsed || !Array.isArray(parsed.features) || !parsed.features.length) {
+        throw new Error('No features');
+      }
+      return parsed;
+    })
+    .catch(err => {
+      console.warn('Per-state LGA file failed, trying national source:', localUrl, err.message);
+      return loadLgaRemote().then(all => {
+        const rings = stateRings(state);
+        return {
+          type: 'FeatureCollection',
+          features: all.features.filter(f => {
+            const fix = LGA_CENTROID_FIX[f.properties.shapeName];
+            if (fix) return fix === state;
+            const pt = meanVertex(outerRingOf(f.geometry));
+            return rings.some(r => pointInRing(pt, r));
+          })
+        };
+      });
+    })
+    .then(fc => {
+      if (!fc.features.length) throw new Error('No LGAs resolved for ' + state);
+      lgaCache[state] = fc;
+      return fc;
+    });
+}
+
+function drillInto(state) {
+  if (!state || drilledState === state) return;
+
+  loadLgaGeo(state)
+    .then(fc => {
+      // The selection may have been cleared while the file was in flight;
+      // in that case the national view stays as it is.
+      if (sel.state !== state) return;
+
+      // Swap the national layer out so only the LGA fills show.
+      if (geoLayer && map.hasLayer(geoLayer)) map.removeLayer(geoLayer);
+      if (lgaLayer) { map.removeLayer(lgaLayer); lgaLayer = null; }
+      if (lgaOutline) { map.removeLayer(lgaOutline); lgaOutline = null; }
+      if (map.hasLayer(lgaTip)) map.removeLayer(lgaTip);
+
+      drilledState = state;
+      // The LGA ramp spans this state's largest district count, so it is
+      // measured before the first polygon is styled.
+      lgaValueMax = maxOf(mapData().lgaIncidents);
+
+      lgaLayer = L.geoJson(fc, {
+        className: 'lga-shape',
+        style: f => lgaStyle(lgaCount(state, f.properties.shapeName)),
+        onEachFeature: (f, layer) => {
+          // Every district answers a hover, labelled or not: the card is a
+          // standalone tooltip that follows the pointer, and the shape
+          // outlines itself so it is obvious which one is being read.
+          const name = f.properties.shapeName;
+          layer.on('mouseover', e => {
+            lgaTip.setLatLng(e.latlng).setContent(buildLgaTip(state, name)).addTo(map);
+            layer.setStyle({ weight: 2.2, color: '#38BDF8' });
+          });
+          layer.on('mousemove', e => lgaTip.setLatLng(e.latlng));
+          layer.on('mouseout', () => {
+            if (map.hasLayer(lgaTip)) map.removeLayer(lgaTip);
+            layer.setStyle(lgaStyle(lgaCount(state, name)));
+          });
+        }
+      }).addTo(map);
+      setLegendTitle('Incidents');
+      setLegendMax(lgaValueMax);
+
+      // State border on top of the fills, so the outline still reads.
+      const feature = findStateFeature(state);
+      if (feature) {
+        lgaOutline = L.geoJson(feature, {
+          interactive: false,
+          style: { fill: false, weight: 2, color: '#38BDF8', opacity: 0.9 }
+        }).addTo(map);
+      }
+
+      // maxZoom so small states (FCT) don't fly to an unreadable scale.
+      fitBoundsRobust(lgaLayer.getBounds().pad(0.08), { maxZoom: 11 });
+      layoutLgaLabels();
+      // fitBounds animates, so the placement above runs at the outgoing
+      // zoom. zoomend/moveend redo it, and the timers cover the case
+      // where the animation is suppressed and neither event fires.
+      setTimeout(layoutLgaLabels, 350);
+      scheduleMapLayout(220);
+
+      document.getElementById('map-back').classList.add('on');
+      document.getElementById('map-title').textContent =
+        displayState(state) + ' — LGA Breakdown';
+      updateKpis(); // refresh the summary strip for the drilldown scope
+    })
+    .catch(err => {
+      console.warn('LGA drilldown unavailable for ' + state + ':', err.message);
+    });
+}
+
+// Put the national layer back after leaving a state drilldown. This is a
+// pure map reset: clearing the selection is the caller's business, so the
+// same code serves Escape, the back button, filter chips and Clear all.
+function restoreNationalMap() {
+  drilledState = null;
+
+  if (lgaLayer) { map.removeLayer(lgaLayer); lgaLayer = null; }
+  if (lgaOutline) { map.removeLayer(lgaOutline); lgaOutline = null; }
+  if (map.hasLayer(lgaTip)) map.removeLayer(lgaTip);
+
+  if (geoLayer) {
+    if (!map.hasLayer(geoLayer)) geoLayer.addTo(map);
+    fitBoundsRobust(geoLayer.getBounds());
+  }
+
+  document.getElementById('map-back').classList.remove('on');
+  document.getElementById('map-title').textContent = 'Nigeria State Violence Choropleth';
+  lgaValueMax = 0;
+  setLegendTitle('Severity');
+  setLegendMax(100);
+}
+
+function zoomOut() {
+  // Escape can arrive while the LGA file is still loading: the state is
+  // cleared then too, even though no LGA layer exists yet.
+  const hadState = !!sel.state;
+  if (!drilledState && !hadState) return;
+  sel.zone = null;
+  sel.district = null;
+  restoreNationalMap();
+
+  // Backing out of the drilldown drops the state it was drilled into: the
+  // national view has no state in focus, so the cards return with it.
+  sel.state = null;
+  if (hadState) updateView();
+  else updateKpis();
+}
+
+// Repaint the open drilldown when a slicer or the sheet changes.
+function refreshLgaMap() {
+  if (!lgaLayer || !drilledState) return;
+  const state = drilledState;
+  lgaValueMax = maxOf(mapData().lgaIncidents);
+  setLegendTitle('Incidents');
+  setLegendMax(lgaValueMax);
+  lgaLayer.eachLayer(layer => {
+    const name = layer.feature.properties.shapeName;
+    layer.setStyle(lgaStyle(lgaCount(state, name)));
+  });
+  layoutLgaLabels();
+}
+
+// Label placement is a function of pixel geometry, so redo it whenever
+// the scale changes (and after pan, so nothing sits off-screen).
+map.on('zoomend moveend', () => {
+  if (drilledState) layoutLgaLabels(); else layoutStateLabels();
+  scheduleMapLayout(200);
+});
+
+// Esc backs out of the drilldown, matching the on-map button.
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  closeDateSlicer();
+  zoomOut();
+});
