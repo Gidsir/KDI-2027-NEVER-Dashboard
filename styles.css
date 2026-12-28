@@ -769,10 +769,10 @@ canvas { max-width: 100%; }
 }
 .league-grid .zone-row.is-league .zone-bar { height: 14px; }
 .league-grid .zone-row.is-league .zone-nums b { font-size: 13px; }
-@media (max-width: 1279px) {
+@media (max-width: 1023px) {
   .league-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@media (max-width: 760px) {
+@media (max-width: 640px) {
   .league-grid { grid-template-columns: 1fr; }
 }
 
