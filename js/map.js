@@ -315,14 +315,19 @@ loadGeoJson(GEOJSON_SOURCES)
       }
     }).addTo(map);
 
-    // Frame the map flush against Nigeria's actual extent — no padding
-    // ring, so the country fills the canvas instead of floating inside it
-    // — then paint once the layer exists so the ramp and its legend span
-    // the real maximum.
-    fitBoundsRobust(geoLayer.getBounds());
+    // Frame the map on Nigeria's extent, then paint once the layer exists
+    // so the ramp and its legend span the real maximum.
+    fitBoundsRobust(nationalBounds());
     refreshMap();
   })
   .catch(() => { /* loadGeoJson already surfaced the error banner */ });
+
+// The home frame: Nigeria's extent plus a small pad, so coastal labels have
+// room from the map edge. Charts use it to zoom back out when a zone pick
+// is cleared.
+function nationalBounds() {
+  return geoLayer ? geoLayer.getBounds().pad(0.04) : null;
+}
 
 // The map follows every chart and card, not just the slicers: it reads the
 // cross-filtered aggregate whenever there is one.
@@ -1060,7 +1065,7 @@ function restoreNationalMap() {
 
   if (geoLayer) {
     if (!map.hasLayer(geoLayer)) geoLayer.addTo(map);
-    fitBoundsRobust(geoLayer.getBounds());
+    fitBoundsRobust(nationalBounds());
   }
 
   document.getElementById('map-back').classList.remove('on');
