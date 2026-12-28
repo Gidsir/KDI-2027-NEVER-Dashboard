@@ -211,13 +211,13 @@ function renderLeague() {
   if (mostTitle && fewTitle) {
     if (sel.district && sel.state) {
       const name = displayState(sel.state);
-      mostTitle.textContent = 'Highest incident severity in ' + name;
+      mostTitle.textContent = 'Highest fatalities in ' + name;
       fewTitle.textContent = 'Lowest incident severity in ' + name;
     } else if (sel.zone) {
-      mostTitle.textContent = 'Highest incident severity in ' + sel.zone;
+      mostTitle.textContent = 'Highest fatalities in ' + sel.zone;
       fewTitle.textContent = 'Lowest incident severity in ' + sel.zone;
     } else {
-      mostTitle.textContent = 'Top 10 states with highest incident severity';
+      mostTitle.textContent = 'Top 10 states with highest fatalities';
       fewTitle.textContent = 'Top 10 states with the lowest incident severity';
     }
   }
@@ -235,53 +235,54 @@ function renderLeague() {
     return;
   }
 
-  // One scale shared by both lists, so a bar length means the same count in
-  // either card. Each row carries incidents only; fatalities still feed the
-  // severity score that ranks the rows.
+  // Each card draws one measure: fatalities in the busiest card, incidents
+  // in the quietest. Each card scales its bar to the largest value it shows.
   const maxInc = Math.max(1, ...rows.map(r => r.inc));
+  const maxFat = Math.max(1, ...rows.map(r => r.fat));
   const width = (v, max) => (v > 0 ? Math.max(3, (v / max) * 100).toFixed(1) : 0) + '%';
 
-  const incRow = (r, incMax) => {
+  const leagueRow = (r, value, max, unit) => {
     const on = sel.state === r.state;
+    const fatal = unit === 'fatalities';
     return '<button class="zone-row is-league' + (on ? ' is-selected' : '') + '"' +
       ' data-key="' + escAttr(r.state) + '"' +
-      ' title="' + escAttr(r.label + ' · ' + r.inc + ' incidents') + '">' +
+      ' title="' + escAttr(r.label + ' · ' + value + ' ' + unit) + '">' +
       '<span class="zone-name">' + escHtml(r.label) + '</span>' +
       '<span class="zone-bars">' +
-        '<span class="zone-bar"><i style="width:' + width(r.inc, incMax) + '"></i></span>' +
+        '<span class="zone-bar' + (fatal ? ' is-fatal' : '') + '"><i style="width:' +
+          width(value, max) + '"></i></span>' +
       '</span>' +
-      '<span class="zone-nums"><b>' + r.inc.toLocaleString() + '</b></span>' +
+      '<span class="zone-nums"><b>' + value.toLocaleString() + '</b></span>' +
     '</button>';
   };
 
-  // The top list is ranked by severity, not by incident count alone: the
-  // same half-incidents, half-deaths score the geopolitical card and the
-  // map tooltip use, scaled to this comparison. Incidents then deaths
-  // break a tie, so the order is stable.
+  // The top list ranks by fatalities, the number its bars and labels show.
+  // Incidents then name break a tie, so the order is stable.
   const scale = threatScale(agg);
   const scoreOf = r => threatScore(r.inc, r.fat, scale.inc, scale.fat);
   const busy = rows.slice()
-    .sort((a, b) => scoreOf(b) - scoreOf(a) || b.inc - a.inc || b.fat - a.fat ||
+    .sort((a, b) => b.fat - a.fat || b.inc - a.inc ||
       a.label.localeCompare(b.label))
     .slice(0, 10);
-  // The quiet list uses the same score, read from the other end, so a
+  // The quiet list uses the threat score, read from the other end, so a
   // state with one death ranks below a state with two incidents and none.
   const quiet = rows.slice()
     .sort((a, b) => scoreOf(a) - scoreOf(b) || a.inc - b.inc || a.fat - b.fat ||
       a.label.localeCompare(b.label))
     .slice(0, 10);
 
-  // Both lists share one scale per measure; the printed number carries the
-  // precise size. A state with nothing recorded keeps its row, an empty
-  // track and a zero.
-  mostHost.innerHTML = busy.map(r => incRow(r, maxInc)).join('');
-  fewHost.innerHTML = quiet.map(r => incRow(r, maxInc)).join('');
+  // The printed number carries the precise size. A state with nothing
+  // recorded keeps its row, an empty track and a zero.
+  mostHost.innerHTML = busy.map(r =>
+    leagueRow(r, r.fat, maxFat, 'fatalities')).join('');
+  fewHost.innerHTML = quiet.map(r =>
+    leagueRow(r, r.inc, maxInc, 'incidents')).join('');
 
-  const hintFor = (list, lead) =>
+  const hintFor = (list, lead, unit) =>
     (list.length >= 10 ? lead : 'All ' + list.length +
-      (list.length === 1 ? ' state' : ' states')) + ' · shared scale';
-  if (mostHint) mostHint.textContent = hintFor(busy, 'Top 10');
-  if (fewHint) fewHint.textContent = hintFor(quiet, 'Bottom 10');
+      (list.length === 1 ? ' state' : ' states')) + ' · ' + unit;
+  if (mostHint) mostHint.textContent = hintFor(busy, 'Top 10', 'fatalities');
+  if (fewHint) fewHint.textContent = hintFor(quiet, 'Bottom 10', 'incidents');
 
   const pick = e => {
     const el = e.target.closest('[data-key]');
