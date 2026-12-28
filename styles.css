@@ -668,7 +668,10 @@ canvas { max-width: 100%; }
 .actor-card .seg { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; padding: 3px; }
 .actor-card .seg-btn { padding: 7px 4px; font-size: 11px; white-space: nowrap; }
 .actor-card .bar-rows { gap: 0; }
-.actor-card .bar-row { padding: 4px 5px; }
+.actor-card .bar-row {
+  padding: 4px 5px; gap: 8px;
+  grid-template-columns: min(var(--bar-label-w, 50%), 46%) 1fr auto;
+}
 .actor-card .bar-track { height: 14px; }
 .actor-card.is-trend .rows-head,
 .actor-card.is-trend > .bar-rows { display: none; }

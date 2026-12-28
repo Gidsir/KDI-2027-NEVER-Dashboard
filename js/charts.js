@@ -24,6 +24,22 @@ function chartCursor(evt, els) {
   if (t) t.style.cursor = els && els.length ? 'pointer' : 'default';
 }
 
+// Size the label column to the longest label in the list, so the bars sit
+// right beside the text instead of a fixed half-width away.
+function fitBarLabels(el) {
+  const first = el.querySelector('.bar-label');
+  if (!first) return;
+  const cs = getComputedStyle(first);
+  const ctx = fitBarLabels._ctx ||
+    (fitBarLabels._ctx = document.createElement('canvas').getContext('2d'));
+  ctx.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+  let max = 0;
+  el.querySelectorAll('.bar-label').forEach(n => {
+    max = Math.max(max, ctx.measureText(n.textContent).width);
+  });
+  el.style.setProperty('--bar-label-w', Math.ceil(max) + 'px');
+}
+
 // One renderer for every ranked list. `pick` receives the row key; "Other"
 // is a fold of the tail rather than a value, so it is inert.
 function barRows(el, items, pick) {
@@ -59,6 +75,7 @@ function barRows(el, items, pick) {
       '<span class="bar-value">' + shown + '</span>' +
       '</button>';
   }).join('');
+  fitBarLabels(el);
 
   el.onclick = e => {
     const row = e.target.closest('.bar-row');
