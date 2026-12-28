@@ -147,7 +147,7 @@ function renderZoneRows() {
     // Selecting frames the area on the map; clearing the selection leaves
     // the view alone, except at zone level where it returns to Nigeria.
     if (wasSelected) {
-      if (!byDistrict && geoLayer) fitBoundsRobust(geoLayer.getBounds());
+      if (!byDistrict && geoLayer) fitBoundsRobust(nationalBounds());
       return;
     }
     if (byDistrict) fitToDistrict(sel.state, key);
@@ -235,29 +235,22 @@ function renderLeague() {
     return;
   }
 
-  // One scale per measure, shared by both lists, so a bar length means the
-  // same count in either card. Incidents and fatalities stay on separate
-  // scales because they are different units.
+  // One scale shared by both lists, so a bar length means the same count in
+  // either card. Each row carries incidents only; fatalities still feed the
+  // severity score that ranks the rows.
   const maxInc = Math.max(1, ...rows.map(r => r.inc));
-  const maxFat = Math.max(1, ...rows.map(r => r.fat));
   const width = (v, max) => (v > 0 ? Math.max(3, (v / max) * 100).toFixed(1) : 0) + '%';
 
-  // Paired bars, one per measure. The two bars answer "how much happened"
-  // and "how deadly", so neither measure hides behind the other's
-  // magnitude.
-  const pairRow = (r, incMax, fatMax) => {
+  const incRow = (r, incMax) => {
     const on = sel.state === r.state;
-    return '<button class="zone-row' + (on ? ' is-selected' : '') + '"' +
+    return '<button class="zone-row is-league' + (on ? ' is-selected' : '') + '"' +
       ' data-key="' + escAttr(r.state) + '"' +
-      ' title="' + escAttr(r.label + ' · ' + r.inc + ' incidents · ' +
-        r.fat + ' fatalities') + '">' +
+      ' title="' + escAttr(r.label + ' · ' + r.inc + ' incidents') + '">' +
       '<span class="zone-name">' + escHtml(r.label) + '</span>' +
       '<span class="zone-bars">' +
         '<span class="zone-bar"><i style="width:' + width(r.inc, incMax) + '"></i></span>' +
-        '<span class="zone-bar is-fatal"><i style="width:' + width(r.fat, fatMax) + '"></i></span>' +
       '</span>' +
-      '<span class="zone-nums"><b>' + r.inc.toLocaleString() + '</b>' +
-        '<span>' + r.fat.toLocaleString() + '</span></span>' +
+      '<span class="zone-nums"><b>' + r.inc.toLocaleString() + '</b></span>' +
     '</button>';
   };
 
@@ -281,8 +274,8 @@ function renderLeague() {
   // Both lists share one scale per measure; the printed number carries the
   // precise size. A state with nothing recorded keeps its row, an empty
   // track and a zero.
-  mostHost.innerHTML = busy.map(r => pairRow(r, maxInc, maxFat)).join('');
-  fewHost.innerHTML = quiet.map(r => pairRow(r, maxInc, maxFat)).join('');
+  mostHost.innerHTML = busy.map(r => incRow(r, maxInc)).join('');
+  fewHost.innerHTML = quiet.map(r => incRow(r, maxInc)).join('');
 
   const hintFor = (list, lead) =>
     (list.length >= 10 ? lead : 'All ' + list.length +
@@ -674,7 +667,7 @@ function renderCrossfilterBar() {
       // Dropping the zone filter puts the map back to the national frame,
       // the same as clicking the zone row off.
       if (hadZone && geoLayer && !drilledState) {
-        fitBoundsRobust(geoLayer.getBounds());
+        fitBoundsRobust(nationalBounds());
       }
     };
     box.appendChild(chip);
@@ -689,7 +682,7 @@ function renderCrossfilterBar() {
       Object.keys(sel).forEach(k => { sel[k] = null; });
       updateView();
       if (hadZone && geoLayer && !drilledState) {
-        fitBoundsRobust(geoLayer.getBounds());
+        fitBoundsRobust(nationalBounds());
       }
     };
     box.appendChild(clear);

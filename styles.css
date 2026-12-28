@@ -219,7 +219,8 @@ button, select, input { font: inherit; color: inherit; }
    ===================================================================== */
 .filters { padding: 10px 0 0; }
 .filter-grid {
-  display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)) auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 0.85fr) minmax(0, 0.95fr) minmax(0, 0.95fr) auto;
   gap: 10px; align-items: end;
   background: var(--surface); border: 1px solid var(--border);
   border-radius: var(--radius); padding: 9px 12px 10px;
@@ -227,18 +228,15 @@ button, select, input { font: inherit; color: inherit; }
 .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .field label {
   font-size: 10.5px; font-weight: 700; letter-spacing: .01em; text-transform: none;
-  color: var(--text-3);
+  color: var(--text-3); white-space: nowrap;
 }
 .field-meta { align-items: flex-end; justify-content: flex-end; display: flex; padding-bottom: 8px; }
-/* Six slicers stop fitting on one row well before this width, so they
-   pair up instead of squeezing every control down to its ellipsis. */
-@media (max-width: 1279px) {
+.field-meta .muted { white-space: nowrap; }
+@media (max-width: 1023px) {
   .filter-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .field-meta { grid-column: 1 / -1; padding-bottom: 0; }
 }
-@media (max-width: 1023px) {
-  .filter-grid { grid-template-columns: 1fr 1fr; }
-}
+@media (max-width: 720px) { .filter-grid { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 560px) { .filter-grid { grid-template-columns: 1fr; } }
 
 .slicer-select {
@@ -285,7 +283,19 @@ button, select, input { font: inherit; color: inherit; }
 .field-states, .field-periods { position: relative; }
 .state-select {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  text-align: left; background-image: none;
+  padding-right: 11px; text-align: left; background-image: none;
+}
+/* Keep all six slicers on one row across laptop screens (>= 1024px),
+   tightening padding slightly on compact laptop widths so nothing truncates. */
+@media (max-width: 1279px) and (min-width: 1024px) {
+  .filter-grid { gap: 7px; padding: 8px 10px 9px; }
+  .slicer-select {
+    font-size: 11.5px; padding: 6px 22px 6px 8px;
+    background-position: calc(100% - 13px) 53%, calc(100% - 8px) 53%;
+  }
+  .state-select { padding-right: 9px; gap: 5px; }
+  .field-meta { padding-bottom: 6px; }
+  .field-meta .muted { font-size: 11px; }
 }
 .state-select .chev { flex-shrink: 0; transition: transform .15s; opacity: .7; }
 .state-select[aria-expanded="true"] .chev { transform: rotate(180deg); }
@@ -460,7 +470,7 @@ button, select, input { font: inherit; color: inherit; }
   text-shadow: 0 1px 1px rgba(0,0,0,.85);
 }
 .leaflet-tooltip.state-label {
-  font-size: 10.5px; line-height: 1.15;
+  font-size: 9px; line-height: 1.08;
   /* No plate behind the state name and count: the text sits straight on
      the map. The text-shadow alone keeps it readable. */
   background: transparent; padding: 0;
@@ -490,6 +500,9 @@ button, select, input { font: inherit; color: inherit; }
   font-size: .9em; line-height: 1.05; letter-spacing: .01em;
   font-variant-numeric: tabular-nums;
 }
+/* Keep state counts crisp at 9px rather than shrinking to 8.1px; weight
+   (600 vs 700) still separates the number from the state name. */
+.state-label .cnt { font-size: 1em; }
 /* Opaque and quiet, not half transparent: opacity over a pale polygon read
    as smudged rather than merely dim. */
 .state-label .cnt.zero, .lga-label .cnt.zero { color: #B6C2D2; }
@@ -745,6 +758,9 @@ canvas { max-width: 100%; }
 .league-grid .zone-key { margin-bottom: 5px; }
 .league-grid .zone-rows { flex: 1 1 auto; justify-content: space-between; overflow: visible; }
 .league-grid .zone-row { padding: 2px 7px; }
+/* The league rows carry incidents alone, so the bar can be thicker. */
+.league-grid .zone-row.is-league .zone-bar { height: 9px; }
+.league-grid .zone-row.is-league .zone-nums b { font-size: 13px; }
 @media (max-width: 1023px) {
   .league-grid { grid-template-columns: 1fr; }
 }
