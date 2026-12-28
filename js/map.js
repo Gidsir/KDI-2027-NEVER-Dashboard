@@ -130,6 +130,8 @@ const RAMP = [
 ];
 let lgaValueMax = 0;     // largest LGA count, while drilled
 
+const stateLabelLayer = L.layerGroup().addTo(map);
+
 // One reusable hover card for the states; its content is rebuilt on each
 // mouseover so it always reflects the current filters.
 const stateTip = L.tooltip({
@@ -272,16 +274,9 @@ loadGeoJson(GEOJSON_SOURCES)
         };
       },
       onEachFeature: (f, layer) => {
-        // Permanent centre label: state name + incident count.
-        layer.bindTooltip(buildMapLabel(f.properties.shapeName), {
-          permanent: true,
-          direction: 'center',
-          className: 'state-label',
-          opacity: 1
-        });
-        // Hover detail. A layer holds one Leaflet tooltip and the permanent
-        // label has it, so the card is a standalone tooltip moved about
-        // instead of a second binding.
+        // Hover detail. State labels live in `stateLabelLayer` at each
+        // polygon's visual center so they stay clear of borders and never
+        // fight Leaflet's tooltip binding.
         layer.on('mouseover', e => {
           stateTip.setLatLng(e.latlng).setContent(buildStateTip(f.properties.shapeName)).addTo(map);
         });
@@ -313,7 +308,14 @@ loadGeoJson(GEOJSON_SOURCES)
   .catch(() => { /* loadGeoJson already surfaced the error banner */ });
 
 function nationalBounds() {
-  return geoLayer ? geoLayer.getBounds().pad(0.04) : null;
+  if (!geoLayer) return null;
+  const b = geoLayer.getBounds().pad(0.04);
+  // Extra southern ocean margin so coastal callout labels (Lagos, Bayelsa,
+  // Rivers, Akwa Ibom) sit cleanly inside the frame without clipping.
+  return L.latLngBounds(
+    [b.getSouth() - 0.36, b.getWest()],
+    [b.getNorth(), b.getEast()]
+  );
 }
 
 // The map follows every chart and card, not just the slicers: it reads the
@@ -331,9 +333,64 @@ function buildMapLabel(rawName) {
          '<span class="' + cls + '">' + incidents.toLocaleString() + '</span>';
 }
 
-const STATE_OFFSETS = [[0, 0], [0, -13], [0, 13], [-20, 0], [20, 0],
-                       [-18, -12], [18, -12], [-18, 12], [18, 12],
-                       [0, -27], [0, 27], [-34, -16], [34, -16]];
+// Precomputed visual centers (poles of inaccessibility — widest interior
+// point of each state polygon in nga_states.geojson). Anchoring labels here
+// instead of Leaflet's raw centroid keeps names out of narrow waists and
+// borders (notably Ogun, Kebbi, Bauchi, Cross River, Kogi and Ondo).
+const STATE_LABEL_ANCHORS = {
+  'Abia': [5.5000, 7.4900],
+  'Abuja Federal Capital Territory': [8.8600, 7.1600],
+  'Adamawa': [9.3858, 12.2998],
+  'Akwa Ibom': [4.8800, 7.8200],
+  'Anambra': [6.1000, 6.8900],
+  'Bauchi': [10.3371, 9.8193],
+  'Bayelsa': [4.7600, 6.0200],
+  'Benue': [7.2626, 9.2285],
+  'Borno': [11.9717, 13.2779],
+  'Cross River': [5.8600, 8.3800],
+  'Delta': [5.4900, 6.0100],
+  'Ebonyi': [6.2800, 8.0500],
+  'Edo': [6.7600, 6.1800],
+  'Ekiti': [7.7252, 5.2311],
+  'Enugu': [6.5600, 7.5400],
+  'Gombe': [10.7249, 11.1089],
+  'Imo': [5.5200, 7.0400],
+  'Jigawa': [12.3320, 9.6006],
+  'Kaduna': [10.5597, 7.7694],
+  'Kano': [11.6813, 8.6220],
+  'Katsina': [12.6444, 7.5309],
+  'Kebbi': [11.4724, 4.0028],
+  'Kogi': [7.5263, 7.2599],
+  'Kwara': [8.6149, 4.8774],
+  'Lagos': [6.5350, 3.5500],
+  'Nasarawa': [8.4999, 8.0438],
+  'Niger': [9.7931, 5.5891],
+  'Ogun': [7.0600, 3.3000],
+  'Ondo': [6.9196, 4.8965],
+  'Osun': [7.5410, 4.4814],
+  'Oyo': [8.2070, 3.5404],
+  'Plateau': [8.9437, 9.6430],
+  'Rivers': [4.9400, 6.8400],
+  'Sokoto': [13.2141, 5.2296],
+  'Taraba': [7.9622, 10.5459],
+  'Yobe': [12.5497, 11.5215],
+  'Zamfara': [12.2175, 6.4031]
+};
+
+// Coastal/border states that prefer sliding into open ocean/margin space
+// (with a hairline leader back to the polygon) rather than crowding inland
+// neighbours like Ogun, Delta, Imo or Abia.
+const COASTAL_CALLOUT_OFFSETS = {
+  'Lagos': [[0, 24], [-6, 26], [8, 26], [0, 32], [-18, 24]],
+  'Bayelsa': [[-10, 24], [0, 26], [-22, 20], [-26, 12], [10, 26]],
+  'Rivers': [[0, 26], [-10, 28], [10, 28], [0, 36]],
+  'Akwa Ibom': [[10, 24], [0, 26], [22, 20], [16, 30]],
+  'Cross River': [[26, 4], [28, -4], [24, 16]]
+};
+
+const STATE_OFFSETS = [[0, 0], [0, -10], [0, 10], [-14, 0], [14, 0],
+                       [-14, -10], [14, -10], [-14, 10], [14, 10],
+                       [0, -20], [0, 20], [-24, 0], [24, 0]];
 // Every southern state keeps its label. They are placed first so the large
 // northern states, which have room to spare, give way rather than the
 // crowded coast.
@@ -343,12 +400,9 @@ function isSouthernState(name) {
 }
 
 // Label boxes are measured off a hidden copy of the label itself: canvas
-// text metrics ran a few pixels short of the rendered width, and binding a
-// tooltip per candidate (37 states x 13 offsets) stalled the map.
+// text metrics ran a few pixels short of the rendered width, and measuring
+// in one batch avoids 37 forced reflows per layout pass.
 let stateLabelProbe = null;
-// Every label is measured in one batch: writing and reading the probe per
-// state forced a page reflow 37 times, which made each label pass take
-// seconds.
 function measureStateLabels(names) {
   if (!stateLabelProbe) {
     stateLabelProbe = document.createElement('div');
@@ -357,7 +411,7 @@ function measureStateLabels(names) {
     document.body.appendChild(stateLabelProbe);
   }
   stateLabelProbe.innerHTML = names
-    .map(n => '<div class="leaflet-tooltip state-label">' + buildMapLabel(n) + '</div>')
+    .map(n => '<div class="state-label-marker"><span class="state-label">' + buildMapLabel(n) + '</span></div>')
     .join('');
   const kids = stateLabelProbe.children;
   return names.map((n, i) => ({
@@ -366,58 +420,48 @@ function measureStateLabels(names) {
   }));
 }
 
-// A label that had to leave its own outline (see the ring search below)
-// sits over a neighbour's borders, so it gets a faint plate; the plate is a
-// box-shadow, not padding, so the measured box stays the same.
-function bindStateLabel(layer, offset, nudged) {
-  clearLgaLabel(layer);
-  layer.bindTooltip(buildMapLabel(layer.feature.properties.shapeName), {
-    permanent: true, direction: 'center',
-    className: 'state-label' + (nudged ? ' is-nudged' : ''),
-    opacity: 1, offset: offset
-  });
+// Shorten a leader segment so it stops cleanly 2px outside the label pill
+// instead of striking behind the text.
+function clipToBoxEdge(ax, ay, lx, ly, w, h) {
+  const dx = lx - ax, dy = ly - ay;
+  if (!dx && !dy) return [lx, ly];
+  const hw = w / 2 + 2, hh = h / 2 + 2;
+  const tx = dx ? hw / Math.abs(dx) : Infinity;
+  const ty = dy ? hh / Math.abs(dy) : Infinity;
+  const t = Math.min(tx, ty, 1);
+  return [lx - dx * t, ly - dy * t];
 }
 
-// Place the national labels greedily instead of at a fixed centre. The
-// southern states are small at national zoom, so centred labels overlapped
-// in 24 pairs (Lagos over Ogun, Imo over Abia, Ondo over Osun). Busiest
-// state wins the space; a label that cannot clear its neighbours tries a
-// short offset, and one with no room is dropped — its hover card still
-// names it. Pixel geometry changes with the scale, so this runs again on
-// every zoom, pan, resize and data refresh.
+// Place national labels at each state's visual center (pole of
+// inaccessibility) with collision avoidance and coastal callout leaders
+// whenever a small state (like Lagos) sits better over adjacent water.
 function layoutStateLabels() {
+  stateLabelLayer.clearLayers();
   if (!geoLayer || !map.hasLayer(geoLayer)) return;
   const box = map.getContainer().getBoundingClientRect();
-  // A hidden page has no geometry to place against, and clearing labels
-  // here would leave the map empty until the next event.
   if (!box.width || !box.height) return;
 
   const cands = [];
   geoLayer.eachLayer(layer => {
     const name = canonicalState(layer.feature.properties.shapeName);
     const count = mapData().stateIncidents[name] || 0;
-    // Leaflet anchors a permanent 'center' tooltip at layer.getCenter()
-    // (polygon centroid), not getBounds().getCenter(); using the same anchor
-    // here keeps collision checks aligned with where the label actually draws.
-    const anchor = typeof layer.getCenter === 'function'
-      ? layer.getCenter() : layer.getBounds().getCenter();
-    const pt = map.latLngToContainerPoint(anchor);
+    const anchorLL = STATE_LABEL_ANCHORS[name]
+      ? L.latLng(STATE_LABEL_ANCHORS[name][0], STATE_LABEL_ANCHORS[name][1])
+      : (typeof layer.getCenter === 'function' ? layer.getCenter() : layer.getBounds().getCenter());
+    const pt = map.latLngToContainerPoint(anchorLL);
     cands.push({ layer: layer, name: name, count: count,
-                 x: pt.x, y: pt.y, w: 0, h: 0 });
+                 anchorLL: anchorLL, x: pt.x, y: pt.y, w: 0, h: 0 });
   });
   const sizes = measureStateLabels(cands.map(c => c.name));
   cands.forEach((c, i) => { c.w = sizes[i].w; c.h = sizes[i].h; });
-  // On equal counts the larger state goes first: it has more room to hold
-  // a label, so the tie is settled by what can actually be read.
+
   const area = c => {
     const p = c.layer._path && c.layer._path.getBoundingClientRect();
     return p ? p.width * p.height : 0;
   };
   const south = c => isSouthernState(c.name) ? 1 : 0;
-  // Southern states claim their space before the north, and within the
-  // coast busier states pick first (breaking ties by smallest outline):
-  // that way a high-incident state like Rivers isn't boxed out or dropped
-  // in favour of lower-count neighbours, while tight states still win ties.
+  // Southern states claim space before the north, with busier states first
+  // (breaking ties by smallest outline) so tight coastal states stay legible.
   cands.sort((a, b) => {
     if (south(a) !== south(b)) return south(b) - south(a);
     if (south(a)) return b.count - a.count || area(a) - area(b) || a.name.localeCompare(b.name);
@@ -425,21 +469,18 @@ function layoutStateLabels() {
   });
 
   const placed = [];
+  const compact = box.width < 520;
+  const GAP = compact ? 1.5 : 3;
   const fits = (x, y, w, h, inside) => {
     const left = x - w / 2, right = x + w / 2;
     const top = y - h / 2, bottom = y + h / 2;
-    if (left < 2 || right > box.width - 2 ||
-        top < 2 || bottom > box.height - 2) return false;
-    if (!inside(x, y, w, h)) return false;
-    // Three pixels of separation keeps neighbouring labels visually distinct
-    // without squeezing crowded southern states off the map. Whatever is
-    // actually drawn is re-measured and thinned out once every label is placed.
-    const GAP = 3;
+    if (left < 3 || right > box.width - 3 ||
+        top < 3 || bottom > box.height - 3) return false;
+    if (inside && !inside(x, y, w, h)) return false;
     return !placed.some(p => left < p.right + GAP && p.left < right + GAP &&
                              top < p.bottom + GAP && p.top < bottom + GAP);
   };
 
-  const chosenList = [];
   cands.forEach(c => {
     const path = c.layer._path;
     const own = path && path.getBoundingClientRect();
@@ -447,7 +488,6 @@ function layoutStateLabels() {
     const ctm = path && path.getScreenCTM ? path.getScreenCTM() : null;
     const inv = ctm && ctm.inverse ? ctm.inverse() : null;
 
-    // isPointInFill wants an SVGPoint in the element's own user space.
     const hit = (x, y) => {
       if (!path || !inv || !svg || typeof path.isPointInFill !== 'function') return true;
       const pt = svg.createSVGPoint();
@@ -455,29 +495,57 @@ function layoutStateLabels() {
       pt.y = box.top + y;
       return path.isPointInFill(pt.matrixTransform(inv));
     };
-    // Three of five sample points have to sit on the state for the label
-    // to read as its own. Requiring the centre alone refused Lagos, whose
-    // centre falls in the lagoon between its islands.
     const inside = (x, y, w, h) =>
       (hit(x, y) ? 1 : 0) + (hit(x - w / 4, y) ? 1 : 0) +
       (hit(x + w / 4, y) ? 1 : 0) + (hit(x, y - h / 4) ? 1 : 0) +
       (hit(x, y + h / 4) ? 1 : 0) >= 3;
 
     let chosen = null;
-    for (const off of STATE_OFFSETS) {
-      if (fits(c.x + off[0], c.y + off[1], c.w, c.h, inside)) { chosen = off; break; }
-    }
-    // Nothing wholly inside the state worked. A small state — every one on
-    // the coast, and the FCT — can be narrower than the word it carries, so
-    // the label is allowed to sit a little outside its own outline. Rings
-    // are walked outward nearest-first and the anchor loosens a step at a
-    // time, which names the crowded states without a name landing on
-    // another.
     let nudged = false;
+    const coastal = COASTAL_CALLOUT_OFFSETS[c.name];
+    // Thin coastal strips (especially Lagos at national zoom) are shorter
+    // than a two-line label: prefer sliding straight into the ocean margin
+    // with a leader line instead of spilling across Ogun's border.
+    const tooThinForInterior = !!coastal && !!own && own.height < c.h + 4;
+
+    if (tooThinForInterior) {
+      for (const off of coastal) {
+        if (fits(c.x + off[0], c.y + off[1], c.w, c.h, null)) {
+          chosen = off;
+          nudged = true;
+          break;
+        }
+      }
+    }
+
+    // 1. Prefer sitting cleanly inside the state's own polygon.
+    if (!chosen) {
+      for (const off of STATE_OFFSETS) {
+        if (fits(c.x + off[0], c.y + off[1], c.w, c.h, inside)) {
+          chosen = off;
+          break;
+        }
+      }
+    }
+
+    // 2. For coastal/border states, slide into open water/margin space
+    //    with a leader line instead of crowding inland neighbours.
+    if (!chosen && coastal) {
+      for (const off of coastal) {
+        if (fits(c.x + off[0], c.y + off[1], c.w, c.h, null)) {
+          chosen = off;
+          nudged = true;
+          break;
+        }
+      }
+    }
+
+    // 3. General fallback: walk outward nearest-first within a bounded
+    //    margin around the state's own bounding box.
     if (!chosen && own) {
       nudged = true;
-      for (let tol = 10; tol <= 40 && !chosen; tol += 10) {
-        for (let r = 0; r <= 56 && !chosen; r += 2) {
+      for (let tol = 8; tol <= 38 && !chosen; tol += 6) {
+        for (let r = 0; r <= 48 && !chosen; r += 2) {
           const steps = r ? 24 : 1;
           for (let a = 0; a < steps && !chosen; a++) {
             const ang = a * 2 * Math.PI / steps;
@@ -492,45 +560,49 @@ function layoutStateLabels() {
         }
       }
     }
-    if (!chosen) { clearLgaLabel(c.layer); return; }
-    bindStateLabel(c.layer, chosen, nudged);
-    chosenList.push(c.layer);
+
+    if (!chosen) return;
+
+    const lx = c.x + chosen[0];
+    const ly = c.y + chosen[1];
+    const outsidePoly = !hit(lx, ly);
+    const dist = Math.hypot(chosen[0], chosen[1]);
+    const showLeader = outsidePoly && dist > 10;
+    const usePlate = nudged && outsidePoly;
+
+    if (showLeader) {
+      const [ex, ey] = clipToBoxEdge(c.x, c.y, lx, ly, c.w, c.h);
+      const endLL = map.containerPointToLatLng([ex, ey]);
+      L.polyline([c.anchorLL, endLL], {
+        color: 'rgba(248, 250, 252, 0.65)',
+        weight: 1.1,
+        interactive: false
+      }).addTo(stateLabelLayer);
+      L.circleMarker(c.anchorLL, {
+        radius: 2,
+        fillColor: '#F8FAFC',
+        fillOpacity: 0.9,
+        stroke: false,
+        interactive: false
+      }).addTo(stateLabelLayer);
+    }
+
+    const labelLL = map.containerPointToLatLng([lx, ly]);
+    const icon = L.divIcon({
+      className: 'state-label-marker',
+      html: '<span class="state-label' + (usePlate ? ' is-nudged' : '') + '">' +
+            buildMapLabel(c.name) + '</span>',
+      iconSize: [c.w, c.h],
+      iconAnchor: [c.w / 2, c.h / 2]
+    });
+    L.marker(labelLL, { icon: icon, interactive: false, keyboard: false })
+      .addTo(stateLabelLayer);
+
     placed.push({
-      left: c.x + chosen[0] - c.w / 2, right: c.x + chosen[0] + c.w / 2,
-      top: c.y + chosen[1] - c.h / 2, bottom: c.y + chosen[1] + c.h / 2
+      left: lx - c.w / 2, right: lx + c.w / 2,
+      top: ly - c.h / 2, bottom: ly + c.h / 2
     });
   });
-
-  // Final guard. Placement works on measured boxes, and a rendered label
-  // can come out a pixel wider; whatever was actually drawn is checked
-  // here, and the lower-priority state of any clashing pair gives way.
-  const drawn = [];
-  chosenList.forEach(layer => {
-    const tip = layer.getTooltip();
-    const el = tip && (tip.getElement ? tip.getElement() : null);
-    const b = el && el.getBoundingClientRect();
-    if (!b) return;
-    // Touching counts as a clash too: two names with no gap between them
-    // read as a single run-on label.
-    const clash = drawn.some(d => b.left < d.right + 1 && d.left < b.right + 1 &&
-                                  b.top < d.bottom + 1 && d.top < b.bottom + 1);
-    if (clash) clearLgaLabel(layer); else drawn.push(b);
-  });
-
-  // Only nodes bound to a layer belong in the pane; a leftover from an
-  // earlier pass would draw a second copy of a label already on the map.
-  const pane = map.getPane('tooltipPane');
-  if (pane) {
-    const live = new Set();
-    geoLayer.eachLayer(l => {
-      const t = l.getTooltip();
-      const el = t && t.getElement && t.getElement();
-      if (el) live.add(el);
-    });
-    pane.querySelectorAll('.state-label').forEach(el => {
-      if (!live.has(el)) el.remove();
-    });
-  }
 }
 
 // Hover card. Four short lines: how much happened, how severe that is on
@@ -628,7 +700,6 @@ function refreshMap() {
         color: '#FFFFFF',
         fillOpacity: 0.80
       });
-      layer.setTooltipContent(buildMapLabel(layer.feature.properties.shapeName));
     });
     layoutStateLabels();
   }
@@ -993,6 +1064,7 @@ function drillInto(state) {
 
       // Swap the national layer out so only the LGA fills show.
       if (geoLayer && map.hasLayer(geoLayer)) map.removeLayer(geoLayer);
+      stateLabelLayer.clearLayers();
       if (lgaLayer) { map.removeLayer(lgaLayer); lgaLayer = null; }
       if (lgaOutline) { map.removeLayer(lgaOutline); lgaOutline = null; }
       if (map.hasLayer(lgaTip)) map.removeLayer(lgaTip);

@@ -408,7 +408,11 @@ button, select, input { font: inherit; color: inherit; }
 .data-banner[hidden] { display: none; }
 
 /* Permanent labels */
-.leaflet-tooltip.state-label,
+.state-label-marker {
+  display: inline-flex; align-items: center; justify-content: center;
+  background: transparent; border: none; pointer-events: none;
+}
+.state-label,
 .leaflet-tooltip.lga-label {
   /* Leaflet sets 12px "Helvetica Neue" on .leaflet-container, so `inherit`
      still lands on Arial — the one place on the page that is not Public
@@ -427,18 +431,21 @@ button, select, input { font: inherit; color: inherit; }
      glyphs, which is what read as out of focus. */
   text-shadow: 0 1px 1px rgba(0,0,0,.85);
 }
-.leaflet-tooltip.state-label {
+.state-label {
+  display: inline-block;
   font-size: 9px; line-height: 1.08;
-  /* No plate behind the state name and count: the text sits straight on
-     the map. The text-shadow alone keeps it readable. */
+  /* No plate behind the state name and count when inside the polygon: the
+     text sits straight on the map and the text-shadow keeps it readable. */
   background: transparent; padding: 0;
 }
-/* A label displaced off its own state sits across a neighbour's white
-   borders. A faint plate (drawn by box-shadow so it adds no layout width)
-   keeps those lines from striking through the text. */
-.leaflet-tooltip.state-label.is-nudged {
-  background: rgba(6, 14, 24, .45);
-  box-shadow: 0 0 0 2px rgba(6, 14, 24, .45);
+@media (max-width: 640px) {
+  .state-label { font-size: 7px; line-height: 1.05; }
+}
+/* A callout label placed off its own polygon (e.g. Lagos over the ocean)
+   gets a subtle dark pill plate so it reads cleanly over water or borders. */
+.state-label.is-nudged {
+  background: rgba(6, 14, 24, .74);
+  box-shadow: 0 0 0 2px rgba(6, 14, 24, .74);
   border-radius: 3px;
 }
 /* Districts tile the map tightly, so a bare name sits on top of the
@@ -448,7 +455,6 @@ button, select, input { font: inherit; color: inherit; }
   font-size: 9.5px; padding: 1px 4px; border-radius: 4px;
   background: rgba(8, 14, 26, .66);
 }
-.leaflet-tooltip.state-label::before,
 .leaflet-tooltip.lga-label::before { display: none; }
 /* The count is the second line of the name, but a size down and lighter, so
    the two parts read as one label instead of a wall of equal-weight text.
@@ -470,10 +476,10 @@ button, select, input { font: inherit; color: inherit; }
 .leaflet-container .lga-shape { cursor: pointer; }
 .leaflet-tooltip.lga-tip { width: 200px; }
 
-/* Satellite imagery is dark in both themes, so the labels are white in
+/* The map canvas is dark in both themes, so the labels stay white in
    both — stated explicitly rather than inherited, so nothing in the light
    palette can pull them dark. */
-:root[data-theme="light"] .leaflet-tooltip.state-label,
+:root[data-theme="light"] .state-label,
 :root[data-theme="light"] .leaflet-tooltip.lga-label { color: #FFFFFF; }
 
 /* Hover card for a state. It floats over satellite imagery, so it keeps
