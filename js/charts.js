@@ -222,14 +222,10 @@ function renderLeague() {
     }
   }
 
-  const mostHint = document.getElementById('leagueMostHint');
-  const fewHint = document.getElementById('leagueFewestHint');
   if (!rows.length) {
     [mostHost, fewHost].forEach(h => {
       h.innerHTML = '<p class="rows-empty">No records for this selection</p>';
     });
-    if (mostHint) mostHint.textContent = 'No states';
-    if (fewHint) fewHint.textContent = 'No states';
     mostHost.onclick = null;
     fewHost.onclick = null;
     return;
@@ -274,12 +270,6 @@ function renderLeague() {
     leagueRow(r, r.inc, maxInc, 'incidents')).join('');
   fewHost.innerHTML = deadly.map(r =>
     leagueRow(r, r.fat, maxFat, 'fatalities')).join('');
-
-  const hintFor = (list, lead, unit) =>
-    (list.length >= 10 ? lead : 'All ' + list.length +
-      (list.length === 1 ? ' state' : ' states')) + ' · ' + unit;
-  if (mostHint) mostHint.textContent = hintFor(busy, 'Top 10', 'incidents');
-  if (fewHint) fewHint.textContent = hintFor(deadly, 'Top 10', 'fatalities');
 
   const pick = e => {
     const el = e.target.closest('[data-key]');
