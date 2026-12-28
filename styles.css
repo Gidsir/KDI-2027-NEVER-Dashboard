@@ -754,18 +754,25 @@ canvas { max-width: 100%; }
    ===================================================================== */
 .league-grid {
   grid-column: 1 / -1;
-  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px; align-items: stretch;
 }
 .league-grid > .card { display: flex; flex-direction: column; min-width: 0; }
 .league-grid .card-head { margin-bottom: 14px; }
+.league-grid .card-title { font-size: 12px; }
 .league-grid .zone-key { margin-bottom: 5px; }.league-grid .zone-rows { flex: 1 1 auto; justify-content: space-between; overflow: visible; }
 .league-grid .zone-row { padding: 2px 7px; }
 /* The league rows carry one measure alone, so the bar can be thicker. */
 .league-grid .zone-row.is-league { grid-template-columns: 68px 1fr auto; gap: 8px; }
+.league-grid .zone-row.is-league.is-zone {
+  grid-template-columns: min(var(--zone-name-w, 38%), 48%) 1fr auto;
+}
 .league-grid .zone-row.is-league .zone-bar { height: 14px; }
 .league-grid .zone-row.is-league .zone-nums b { font-size: 13px; }
-@media (max-width: 1023px) {
+@media (max-width: 1279px) {
+  .league-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
   .league-grid { grid-template-columns: 1fr; }
 }
 

@@ -36,7 +36,7 @@
   <!-- LGA -> senatorial district, so a selected state can break down by district -->
   <script src="senatorial_districts.js"></script>
 
-  <link rel="stylesheet" href="styles.css?v=20261228a">
+  <link rel="stylesheet" href="styles.css?v=20261228c">
 </head>
 <body>
 
@@ -279,13 +279,16 @@
         <div class="league-grid">
           <section class="card">
             <div class="card-head">
-              <h2 class="card-title" id="zone-card-title">Incidents &amp; fatalities by geopolitical zone</h2>
+              <h2 class="card-title" id="zoneIncTitle">Incidents by geopolitical zone</h2>
             </div>
-            <div class="zone-key">
-              <span><i class="k-inc"></i>Incidents</span>
-              <span><i class="k-fat"></i>Fatalities</span>
+            <div class="zone-rows" id="zoneIncRows"></div>
+          </section>
+
+          <section class="card">
+            <div class="card-head">
+              <h2 class="card-title" id="zoneFatTitle">Fatalities by geopolitical zone</h2>
             </div>
-            <div class="zone-rows" id="zoneRows"></div>
+            <div class="zone-rows" id="zoneFatRows"></div>
           </section>
 
           <section class="card">
@@ -831,13 +834,13 @@
   </div>
 
   <!-- JAVASCRIPT LOGIC --------------------------------------------------- -->
-<script src="js/core.js?v=20261228a"></script>
-<script src="js/map.js?v=20261228a"></script>
-<script src="js/charts.js?v=20261228a"></script>
-<script src="js/data.js?v=20261228a"></script>
-<script src="js/signals.js?v=20261228a"></script>
-<script src="js/finance.js?v=20261228a"></script>
-<script src="js/pesea.js?v=20261228a"></script>
-<script src="js/main.js?v=20261228a"></script>
+<script src="js/core.js?v=20261228c"></script>
+<script src="js/map.js?v=20261228c"></script>
+<script src="js/charts.js?v=20261228c"></script>
+<script src="js/data.js?v=20261228c"></script>
+<script src="js/signals.js?v=20261228c"></script>
+<script src="js/finance.js?v=20261228c"></script>
+<script src="js/pesea.js?v=20261228c"></script>
+<script src="js/main.js?v=20261228c"></script>
 </body>
 </html>

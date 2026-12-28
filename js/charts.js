@@ -89,8 +89,9 @@ function barRows(el, items, pick) {
 // state's senatorial districts. Both measures share the row, each bar
 // scaled to the busiest row of its own series.
 function renderZoneRows() {
-  const host = document.getElementById('zoneRows');
-  if (!host) return;
+  const incHost = document.getElementById('zoneIncRows');
+  const fatHost = document.getElementById('zoneFatRows');
+  if (!incHost || !fatHost) return;
 
   const byDistrict = !!sel.state && districtsOf(sel.state).length > 0;
   const agg = aggOf(byDistrict ? ['district'] : ['zone']);
@@ -107,53 +108,60 @@ function renderZoneRows() {
         fatalities: zoneSum(agg.stateFatalities, z)
       }));
 
-  // Zones are ranked, not listed alphabetically: highest severity first.
-  // Severity is the same half-incidents, half-deaths score the map tooltip
-  // prints, each half scaled to the busiest zone here.
-  if (!byDistrict) {
-    const maxI = Math.max(1, ...rows.map(r => r.incidents));
-    const maxF = Math.max(1, ...rows.map(r => r.fatalities));
-    rows.sort((a, b) =>
-      threatScore(b.incidents, b.fatalities, maxI, maxF) -
-      threatScore(a.incidents, a.fatalities, maxI, maxF) ||
-      b.fatalities - a.fatalities ||
-      b.incidents - a.incidents);
-  }
-
-  const title = document.getElementById('zone-card-title');
-  if (title) {
-    title.textContent = byDistrict
-      ? 'Incidents & fatalities by ' + displayState(sel.state) + ' senatorial district'
-      : 'Incidents & fatalities by geopolitical zone';
+  const name = byDistrict ? displayState(sel.state) : '';
+  const incTitle = document.getElementById('zoneIncTitle');
+  const fatTitle = document.getElementById('zoneFatTitle');
+  if (incTitle && fatTitle) {
+    incTitle.textContent = byDistrict
+      ? 'Incidents by ' + name + ' senatorial district'
+      : 'Incidents by geopolitical zone';
+    fatTitle.textContent = byDistrict
+      ? 'Fatalities by ' + name + ' senatorial district'
+      : 'Fatalities by geopolitical zone';
   }
 
   const anyData = rows.some(r => r.incidents > 0 || r.fatalities > 0);
   if (!anyData) {
-    host.innerHTML = '<p class="rows-empty">No records for this selection</p>';
+    [incHost, fatHost].forEach(h => {
+      h.innerHTML = '<p class="rows-empty">No records for this selection</p>';
+      h.onclick = null;
+    });
     return;
   }
 
-  const maxInc = Math.max(1, ...rows.map(r => r.incidents));
-  const maxFat = Math.max(1, ...rows.map(r => r.fatalities));
   const width = (v, max) => (v > 0 ? Math.max(3, (v / max) * 100).toFixed(1) : 0) + '%';
 
-  host.innerHTML = rows.map(r => {
+  const zoneRow = (r, value, max, unit) => {
     const on = (byDistrict ? sel.district : sel.zone) === r.key;
-    return '<button class="zone-row' + (on ? ' is-selected' : '') + '"' +
+    const fatal = unit === 'fatalities';
+    return '<button class="zone-row is-league is-zone' + (on ? ' is-selected' : '') + '"' +
       ' data-key="' + escAttr(r.key) + '"' +
-      ' title="' + escAttr(r.label + ' · ' + r.incidents + ' incidents · ' +
-        r.fatalities + ' fatalities') + '">' +
+      ' title="' + escAttr(r.label + ' · ' + value.toLocaleString() + ' ' + unit) + '">' +
       '<span class="zone-name">' + escHtml(r.label) + '</span>' +
       '<span class="zone-bars">' +
-        '<span class="zone-bar"><i style="width:' + width(r.incidents, maxInc) + '"></i></span>' +
-        '<span class="zone-bar is-fatal"><i style="width:' + width(r.fatalities, maxFat) + '"></i></span>' +
+        '<span class="zone-bar' + (fatal ? ' is-fatal' : '') + '"><i style="width:' +
+          width(value, max) + '"></i></span>' +
       '</span>' +
-      '<span class="zone-nums"><b>' + r.incidents.toLocaleString() + '</b>' +
-        '<span>' + r.fatalities.toLocaleString() + '</span></span>' +
+      '<span class="zone-nums"><b>' + value.toLocaleString() + '</b></span>' +
     '</button>';
-  }).join('');
+  };
 
-  host.onclick = e => {
+  // Each chart ranks by the measure it draws, highest first.
+  const byInc = rows.slice().sort((a, b) =>
+    b.incidents - a.incidents || b.fatalities - a.fatalities ||
+    a.label.localeCompare(b.label));
+  const byFat = rows.slice().sort((a, b) =>
+    b.fatalities - a.fatalities || b.incidents - a.incidents ||
+    a.label.localeCompare(b.label));
+  const maxInc = Math.max(1, ...rows.map(r => r.incidents));
+  const maxFat = Math.max(1, ...rows.map(r => r.fatalities));
+
+  incHost.innerHTML = byInc.map(r => zoneRow(r, r.incidents, maxInc, 'incidents')).join('');
+  fatHost.innerHTML = byFat.map(r => zoneRow(r, r.fatalities, maxFat, 'fatalities')).join('');
+  fitZoneNames(incHost);
+  fitZoneNames(fatHost);
+
+  const click = e => {
     const el = e.target.closest('.zone-row');
     if (!el) return;
 
@@ -170,6 +178,24 @@ function renderZoneRows() {
     if (byDistrict) fitToDistrict(sel.state, key);
     else fitToZone(key);
   };
+  incHost.onclick = click;
+  fatHost.onclick = click;
+}
+
+// Size the zone-name column to the longest name in the list, so the bars
+// sit right beside the text.
+function fitZoneNames(el) {
+  const first = el.querySelector('.zone-name');
+  if (!first) return;
+  const cs = getComputedStyle(first);
+  const ctx = fitZoneNames._ctx ||
+    (fitZoneNames._ctx = document.createElement('canvas').getContext('2d'));
+  ctx.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+  let max = 0;
+  el.querySelectorAll('.zone-name').forEach(n => {
+    max = Math.max(max, ctx.measureText(n.textContent).width);
+  });
+  el.style.setProperty('--zone-name-w', Math.ceil(max) + 'px');
 }
 
 // Sums one state-keyed bucket over the states that belong to a zone.
