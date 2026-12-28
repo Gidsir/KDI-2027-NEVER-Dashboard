@@ -211,14 +211,14 @@ function renderLeague() {
   if (mostTitle && fewTitle) {
     if (sel.district && sel.state) {
       const name = displayState(sel.state);
-      mostTitle.textContent = 'Highest fatalities in ' + name;
-      fewTitle.textContent = 'Lowest incident severity in ' + name;
+      mostTitle.textContent = 'Highest incidents in ' + name;
+      fewTitle.textContent = 'Highest fatalities in ' + name;
     } else if (sel.zone) {
-      mostTitle.textContent = 'Highest fatalities in ' + sel.zone;
-      fewTitle.textContent = 'Lowest incident severity in ' + sel.zone;
+      mostTitle.textContent = 'Highest incidents in ' + sel.zone;
+      fewTitle.textContent = 'Highest fatalities in ' + sel.zone;
     } else {
-      mostTitle.textContent = 'Top 10 states with highest fatalities';
-      fewTitle.textContent = 'Top 10 states with the lowest incident severity';
+      mostTitle.textContent = 'Top 10 states with highest number of incidents';
+      fewTitle.textContent = 'Top 10 states with highest fatalities';
     }
   }
 
@@ -235,8 +235,8 @@ function renderLeague() {
     return;
   }
 
-  // Each card draws one measure: fatalities in the busiest card, incidents
-  // in the quietest. Each card scales its bar to the largest value it shows.
+  // Each card draws one measure: incidents in the busiest card, fatalities
+  // in the second. Each card scales its bar to the largest value it shows.
   const maxInc = Math.max(1, ...rows.map(r => r.inc));
   const maxFat = Math.max(1, ...rows.map(r => r.fat));
   const width = (v, max) => (v > 0 ? Math.max(3, (v / max) * 100).toFixed(1) : 0) + '%';
@@ -256,33 +256,30 @@ function renderLeague() {
     '</button>';
   };
 
-  // The top list ranks by fatalities, the number its bars and labels show.
-  // Incidents then name break a tie, so the order is stable.
-  const scale = threatScale(agg);
-  const scoreOf = r => threatScore(r.inc, r.fat, scale.inc, scale.fat);
+  // The first list ranks by incidents, the second by fatalities — the
+  // number each card's bars and labels show. The other measure then name
+  // break a tie, so the order is stable.
   const busy = rows.slice()
-    .sort((a, b) => b.fat - a.fat || b.inc - a.inc ||
+    .sort((a, b) => b.inc - a.inc || b.fat - a.fat ||
       a.label.localeCompare(b.label))
     .slice(0, 10);
-  // The quiet list uses the threat score, read from the other end, so a
-  // state with one death ranks below a state with two incidents and none.
-  const quiet = rows.slice()
-    .sort((a, b) => scoreOf(a) - scoreOf(b) || a.inc - b.inc || a.fat - b.fat ||
+  const deadly = rows.slice()
+    .sort((a, b) => b.fat - a.fat || b.inc - a.inc ||
       a.label.localeCompare(b.label))
     .slice(0, 10);
 
   // The printed number carries the precise size. A state with nothing
   // recorded keeps its row, an empty track and a zero.
   mostHost.innerHTML = busy.map(r =>
-    leagueRow(r, r.fat, maxFat, 'fatalities')).join('');
-  fewHost.innerHTML = quiet.map(r =>
     leagueRow(r, r.inc, maxInc, 'incidents')).join('');
+  fewHost.innerHTML = deadly.map(r =>
+    leagueRow(r, r.fat, maxFat, 'fatalities')).join('');
 
   const hintFor = (list, lead, unit) =>
     (list.length >= 10 ? lead : 'All ' + list.length +
       (list.length === 1 ? ' state' : ' states')) + ' · ' + unit;
-  if (mostHint) mostHint.textContent = hintFor(busy, 'Top 10', 'fatalities');
-  if (fewHint) fewHint.textContent = hintFor(quiet, 'Bottom 10', 'incidents');
+  if (mostHint) mostHint.textContent = hintFor(busy, 'Top 10', 'incidents');
+  if (fewHint) fewHint.textContent = hintFor(deadly, 'Top 10', 'fatalities');
 
   const pick = e => {
     const el = e.target.closest('[data-key]');
