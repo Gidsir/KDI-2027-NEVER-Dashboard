@@ -669,6 +669,7 @@ canvas { max-width: 100%; }
 .actor-card .seg-btn { padding: 7px 4px; font-size: 11px; white-space: nowrap; }
 .actor-card .bar-rows { gap: 0; }
 .actor-card .bar-row { padding: 4px 5px; }
+.actor-card .bar-track { height: 14px; }
 .actor-card.is-trend .rows-head,
 .actor-card.is-trend > .bar-rows { display: none; }
 .actor-card:not(.is-trend) .actor-trend { display: none; }
