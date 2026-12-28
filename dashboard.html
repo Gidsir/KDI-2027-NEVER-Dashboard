@@ -30,13 +30,24 @@
     integrity="sha384-y49Zu59jZHJL/PLKgZPv3k2WI9c0Yp3pWB76V8OBVCb0QBKS8l4Ff3YslzHVX76Y"
     crossorigin="anonymous"></script>
 
+  <!-- Apply saved or OS theme before first paint so light-mode users never see a dark flash. -->
+  <script>
+    (function () {
+      var saved = null;
+      try { saved = localStorage.getItem('never-theme'); } catch (e) {}
+      var mode = saved || (window.matchMedia &&
+        window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+      document.documentElement.setAttribute('data-theme', mode);
+    })();
+  </script>
+
   <!-- Sheet LGA spelling -> boundary LGA spelling; see the header comment
        in lga_aliases.js for how each pair was matched -->
-  <script src="lga_aliases.js"></script>
+  <script src="lga_aliases.js?v=20261228g"></script>
   <!-- LGA -> senatorial district, so a selected state can break down by district -->
-  <script src="senatorial_districts.js"></script>
+  <script src="senatorial_districts.js?v=20261228g"></script>
 
-  <link rel="stylesheet" href="styles.css?v=20261228f">
+  <link rel="stylesheet" href="styles.css?v=20261228g">
 </head>
 <body>
 
@@ -197,7 +208,7 @@
         <!-- Map Container (markup and behaviour unchanged) -->
         <section class="hero">
           <div class="hero-head">
-            <h2 class="hero-title" id="map-title">Incidents by state </h2>
+            <h2 class="hero-title" id="map-title">Incidents by state</h2>
             <div class="map-legend" aria-hidden="true">
               <span class="legend-title" id="legend-title">Severity</span>
               <span class="legend-scale">
@@ -834,13 +845,16 @@
   </div>
 
   <!-- JAVASCRIPT LOGIC --------------------------------------------------- -->
-<script src="js/core.js?v=20261228f"></script>
-<script src="js/map.js?v=20261228f"></script>
-<script src="js/charts.js?v=20261228f"></script>
-<script src="js/data.js?v=20261228f"></script>
-<script src="js/signals.js?v=20261228f"></script>
-<script src="js/finance.js?v=20261228f"></script>
-<script src="js/pesea.js?v=20261228f"></script>
-<script src="js/main.js?v=20261228f"></script>
+<script src="js/core.js?v=20261228g"></script>
+<script src="js/map.js?v=20261228g"></script>
+<script src="js/charts.js?v=20261228g"></script>
+<script src="js/data.js?v=20261228g"></script>
+<!-- Analysis modules stay unloaded while the Analysis tab is hidden;
+     uncomment alongside the tab to re-enable the Analysis chapters.
+<script src="js/signals.js?v=20261228g"></script>
+<script src="js/finance.js?v=20261228g"></script>
+<script src="js/pesea.js?v=20261228g"></script>
+-->
+<script src="js/main.js?v=20261228g"></script>
 </body>
 </html>

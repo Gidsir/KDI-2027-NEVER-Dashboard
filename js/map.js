@@ -33,21 +33,17 @@ let mapFitOpts = null;
 // dragstart/zoomstart: our own fit animations fire those after moveMap()
 // has unwound, which made every programmatic frame look like a user move.
 let mapUserMoved = false;
-let mapProgrammatic = 0;
-function moveMap(fn) {
-  mapProgrammatic++;
-  try { fn(); } finally { mapProgrammatic--; }
-}
 map.getContainer().addEventListener('pointerdown', () => { mapUserMoved = true; }, { passive: true });
 map.getContainer().addEventListener('wheel', () => { mapUserMoved = true; }, { passive: true });
 
 function fitBoundsRobust(bounds, opts) {
+  if (!bounds || (typeof bounds.isValid === 'function' && !bounds.isValid())) return;
   opts = opts || {};
   const token = ++fitToken;
   mapFitBounds = bounds;
   mapFitOpts = { maxZoom: opts.maxZoom };
   mapUserMoved = false;
-  moveMap(() => map.fitBounds(bounds, opts));
+  map.fitBounds(bounds, opts);
 
   // Mirror fitBounds' own target: the zoom these bounds imply, capped
   // by maxZoom, and the bounds centre it pans to.
@@ -66,7 +62,7 @@ function fitBoundsRobust(bounds, opts) {
     const px = map.latLngToContainerPoint(targetCenter);
     const offCentre = Math.hypot(px.x - size.x / 2, px.y - size.y / 2);
     if (Math.abs(map.getZoom() - target) > 0.01 || offCentre > 2) {
-      moveMap(() => map.setView(targetCenter, target, { animate: false }));
+      map.setView(targetCenter, target, { animate: false });
     }
     // The fit is now at its final frame; place labels again once the DOM
     // has caught up with it.
@@ -104,7 +100,7 @@ function frameMapIfNeeded() {
   if (!mapUserMoved && mapFitBounds) {
     fitBoundsRobust(mapFitBounds, mapFitOpts || {});
   } else {
-    moveMap(() => map.setView(center, zoom, { animate: false }));
+    map.setView(center, zoom, { animate: false });
   }
   if (drilledState) layoutLgaLabels(); else layoutStateLabels();
   scheduleMapLayout(200);
@@ -223,13 +219,6 @@ function parseSheetDate(value) {
   const m = +p[0], d = +p[1], y = +p[2];
   if (!m || !d || !y) return null;
   return new Date(y, m - 1, d);
-}
-
-function formatRange(dates) {
-  const valid = dates.filter(Boolean).sort((a, b) => a - b);
-  if (!valid.length) return '';
-  const fmt = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-  return fmt.format(valid[0]) + ' — ' + fmt.format(valid[valid.length - 1]);
 }
 
 // Load Nigeria States GeoJSON.
@@ -923,6 +912,13 @@ function fitToDistrict(state, district) {
     .catch(() => { /* keep the current view if the file is unavailable */ });
 }
 
+// Re-frame the full drilled state (e.g. after deselecting a senatorial district).
+function refitDrilledState() {
+  if (lgaLayer && drilledState) {
+    fitBoundsRobust(lgaLayer.getBounds().pad(0.08), { maxZoom: 11 });
+  }
+}
+
 function findStateFeature(state) {
   let found = null;
   if (!geoLayer) return null;
@@ -1072,7 +1068,7 @@ function restoreNationalMap() {
   }
 
   document.getElementById('map-back').classList.remove('on');
-  document.getElementById('map-title').textContent = 'Nigeria State Violence Choropleth';
+  document.getElementById('map-title').textContent = 'Incidents by state';
   lgaValueMax = 0;
   setLegendTitle('Severity');
   setLegendMax(100);
@@ -1115,9 +1111,21 @@ map.on('zoomend moveend', () => {
   scheduleMapLayout(200);
 });
 
-// Esc backs out of the drilldown, matching the on-map button.
+// Esc closes an open slicer popover first; only backs out of the map
+// drilldown when no popover or modal is open.
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
-  closeDateSlicer();
+  const modal = document.getElementById('heat-method');
+  if (modal && !modal.hidden) return;
+  const anyPanelOpen = ['date-panel', 'state-panel', 'period-panel'].some(id => {
+    const el = document.getElementById(id);
+    return el && !el.classList.contains('hidden');
+  });
+  if (anyPanelOpen) {
+    closeDateSlicer();
+    closeStateSlicer();
+    closePeriodSlicer();
+    return;
+  }
   zoomOut();
 });

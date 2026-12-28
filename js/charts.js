@@ -134,7 +134,7 @@ function renderZoneRows() {
   const zoneRow = (r, value, max, unit) => {
     const on = (byDistrict ? sel.district : sel.zone) === r.key;
     const fatal = unit === 'fatalities';
-    return '<button class="zone-row is-league is-zone' + (on ? ' is-selected' : '') + '"' +
+    return '<button type="button" class="zone-row is-league is-zone' + (on ? ' is-selected' : '') + '"' +
       ' data-key="' + escAttr(r.key) + '"' +
       ' title="' + escAttr(r.label + ' · ' + value.toLocaleString() + ' ' + unit) + '">' +
       '<span class="zone-name">' + escHtml(r.label) + '</span>' +
@@ -169,10 +169,11 @@ function renderZoneRows() {
     const wasSelected = (byDistrict ? sel.district : sel.zone) === key;
     setSel(byDistrict ? 'district' : 'zone', key);
 
-    // Selecting frames the area on the map; clearing the selection leaves
-    // the view alone, except at zone level where it returns to Nigeria.
+    // Selecting frames the area on the map; clearing returns to the
+    // enclosing frame (drilled state for a district, Nigeria for a zone).
     if (wasSelected) {
-      if (!byDistrict && geoLayer) fitBoundsRobust(nationalBounds());
+      if (byDistrict) refitDrilledState();
+      else if (geoLayer) fitBoundsRobust(nationalBounds());
       return;
     }
     if (byDistrict) fitToDistrict(sel.state, key);
@@ -283,7 +284,7 @@ function renderLeague() {
   const leagueRow = (r, value, max, unit) => {
     const on = sel.state === r.state;
     const fatal = unit === 'fatalities';
-    return '<button class="zone-row is-league' + (on ? ' is-selected' : '') + '"' +
+    return '<button type="button" class="zone-row is-league' + (on ? ' is-selected' : '') + '"' +
       ' data-key="' + escAttr(r.state) + '"' +
       ' title="' + escAttr(r.label + ' · ' + value + ' ' + unit) + '">' +
       '<span class="zone-name">' + escHtml(r.label) + '</span>' +
@@ -523,11 +524,13 @@ function updateCharts() {
   renderActorRows();
   updateTrendChart();
   renderCrossfilterBar();
-  renderSignalsTable();
-  renderDynamics();
-  renderCompare();
-  renderFinance();
-  renderPc(rawRows.filter(matchesFilters));
+  if (isAnalysisActive()) {
+    if (typeof renderSignalsTable === 'function') renderSignalsTable();
+    if (typeof renderDynamics === 'function') renderDynamics();
+    if (typeof renderCompare === 'function') renderCompare();
+    if (typeof renderFinance === 'function') renderFinance();
+    if (typeof renderPc === 'function') renderPc(rawRows.filter(matchesFilters));
+  }
 }
 
 // Monthly plot. With no category picked it compares the two categories by
@@ -645,12 +648,19 @@ function escAttr(s) { return escHtml(s).replace(/'/g, '&#39;'); }
 // 4d. Cross-filter selection state
 // ============================================================
 function setSel(key, value) {
+  const hadZone = !!sel.zone;
   sel[key] = sel[key] === value ? null : value;   // click the same bar twice to clear
 
   // A state decides which rows the zone panel uses, so zone/district picks
   // from the previous scope would point at rows that no longer exist.
   if (key === 'state') { sel.zone = null; sel.district = null; }
   updateView();
+
+  // Picking a state from a league card clears any prior zone zoom, so
+  // return the national map to Nigeria instead of leaving it stuck on the zone.
+  if (key === 'state' && hadZone && !drilledState && geoLayer) {
+    fitBoundsRobust(nationalBounds());
+  }
 }
 
 const MONTH_LABEL = new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric' });
@@ -693,11 +703,13 @@ function renderCrossfilterBar() {
     chip.appendChild(x);
     chip.onclick = () => {
       const hadZone = key === 'zone';
+      const hadDistrict = key === 'district';
       sel[key] = null;
       updateView();
-      // Dropping the zone filter puts the map back to the national frame,
-      // the same as clicking the zone row off.
-      if (hadZone && geoLayer && !drilledState) {
+      // Dropping the zone or district filter restores its enclosing frame.
+      if (hadDistrict && drilledState) {
+        refitDrilledState();
+      } else if (hadZone && geoLayer && !drilledState) {
         fitBoundsRobust(nationalBounds());
       }
     };
@@ -761,24 +773,39 @@ function updateKpis() {
       epiSub.textContent = lgaName ? 'Busiest LGA: ' + lgaName : 'No LGA records';
     }
   } else {
-    if (epi) epi.textContent = v.epicenter ? displayState(v.epicenter) + ' State' : '—';
+    if (epi) {
+      epi.textContent = !v.epicenter
+        ? '—'
+        : v.epicenter === 'Abuja Federal Capital Territory'
+          ? 'FCT'
+          : displayState(v.epicenter) + ' State';
+    }
     if (epiSub) epiSub.textContent = 'Highest kinetic density' + (scope ? ' · ' + scope : '');
   }
 
-  // Areas affected: states nationally, senatorial districts inside a state.
+  // Areas affected: states nationally (or within the active zone/slicer),
+  // senatorial districts inside a selected state.
   const areasLabel = document.getElementById('kpi-areas-label');
   const areas = document.getElementById('kpi-areas');
   const areasSub = document.getElementById('kpi-areas-sub');
   if (sel.state) {
     const all = districtRows();
     const hit = all.filter(d => (v.districtIncidents || {})[d]).length;
-    if (areasLabel) areasLabel.textContent = 'Districts Affected';
+    if (areasLabel) areasLabel.textContent = 'Districts affected';
     if (areas) areas.textContent = hit + ' / ' + all.length;
     if (areasSub) areasSub.textContent = 'With incidents';
   } else {
     const hit = Object.keys(v.stateIncidents || {}).length;
-    if (areasLabel) areasLabel.textContent = 'States Affected';
-    if (areas) areas.textContent = hit + ' / 37';
+    let totalStates = Object.keys(ZONE_OF).length;
+    if (Array.isArray(filters.states)) {
+      totalStates = sel.zone
+        ? filters.states.filter(s => zoneOfState(s) === sel.zone).length
+        : filters.states.length;
+    } else if (sel.zone) {
+      totalStates = Object.keys(ZONE_OF).filter(s => ZONE_OF[s] === sel.zone).length;
+    }
+    if (areasLabel) areasLabel.textContent = 'States affected';
+    if (areas) areas.textContent = hit + ' / ' + totalStates;
     if (areasSub) areasSub.textContent = 'With incidents';
   }
 

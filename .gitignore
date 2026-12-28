@@ -14,9 +14,15 @@ server.pid
 __pycache__/
 *.pyc
 
-# Scraper caches (rebuilt by scrape_newstand.py / scrape_epapers.py)
+# Scraper scripts, outputs & caches (local monitoring workflow)
+scrape_newstand.py
+scrape_epapers.py
+epaper_lib.py
 newstand-cache.json
 epaper-cache.json
+campaign-print-adverts.csv
+epaper-advert-candidates.csv
+newstand-review-queue.csv
 
 # Working screenshots from local checks
 screenshots/

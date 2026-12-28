@@ -40,8 +40,8 @@ let financeView = 'trouble'; // 'trouble' | 'visibility'
 let finLabelPlugin = false;
 
 const naira = v => {
-  const n = parseFloat(String(v == null ? '' : v).replace(/[^0-9.]/g, ''));
-  return isNaN(n) ? 0 : n;
+  const m = String(v == null ? '' : v).replace(/,/g, '').match(/\d+(?:\.\d+)?/);
+  return m ? parseFloat(m[0]) : 0;
 };
 function nairaShort(n) {
   if (!n) return '\u20a60';
@@ -121,28 +121,23 @@ function loadFinance(done) {
 // parties the PESEA reports name, so a party with no filing still appears.
 function partyModel() {
   const reports = pcRows.filter(pcMatchesFilters);
-  const accused = {}, incite = {}, vote = {};
-  const bump = (bucket, list) => (list || []).forEach(p => { bucket[p] = (bucket[p] || 0) + 1; });
+  const accused = {};
   reports.forEach(r => {
-    bump(accused, r._accused);
-    bump(incite, r._incite);
-    bump(vote, r._votebuy);
+    (r._accused || []).forEach(p => { accused[p] = (accused[p] || 0) + 1; });
   });
 
   const byParty = {};
   financeRows.forEach(f => {
     byParty[f.party] = {
       party: f.party, candidate: f.candidate, vis: f.vis,
-      accused: accused[f.party] || 0, incite: incite[f.party] || 0,
-      vote: vote[f.party] || 0, onSheet: true
+      accused: accused[f.party] || 0, onSheet: true
     };
   });
-  Object.keys(accused).concat(Object.keys(incite)).forEach(p => {
+  Object.keys(accused).forEach(p => {
     if (byParty[p]) return;
     byParty[p] = {
       party: p, candidate: null, vis: 0,
-      accused: accused[p] || 0, incite: incite[p] || 0,
-      vote: vote[p] || 0, onSheet: false
+      accused: accused[p] || 0, onSheet: false
     };
   });
 

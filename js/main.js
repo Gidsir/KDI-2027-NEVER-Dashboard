@@ -16,11 +16,14 @@ function refreshLiveData() {
   if (refreshing || document.visibilityState === 'hidden') return;
   refreshing = true;
   lastRefreshAt = Date.now();
-  let pending = 3;
+  const loaders = [loadViolenceData];
+  if (hasAnalysisTab()) {
+    if (typeof loadPcData === 'function') loaders.push(loadPcData);
+    if (typeof loadFinance === 'function') loaders.push(loadFinance);
+  }
+  let pending = loaders.length;
   const done = () => { if (--pending <= 0) refreshing = false; };
-  loadViolenceData(done);
-  loadPcData(done);
-  loadFinance(done);
+  loaders.forEach(fn => fn(done));
 }
 
 function refreshIfStale() {
@@ -31,6 +34,7 @@ function refreshIfStale() {
 // The appendix is built from PC_INDICATORS, so the method text cannot
 // describe a question set the scoring no longer uses.
 (function buildMethodSignals() {
+  if (!hasAnalysisTab() || typeof PC_DIMENSIONS === 'undefined' || typeof PC_INDICATORS === 'undefined') return;
   const host = document.getElementById('method-signals');
   if (!host) return;
   const rows = [];
@@ -48,6 +52,7 @@ function refreshIfStale() {
 })();
 
 (function bindHeatMethod() {
+  if (!hasAnalysisTab()) return;
   const modal = document.getElementById('heat-method');
   const openBtn = document.getElementById('heat-method-open');
   if (!modal || !openBtn) return;
@@ -82,10 +87,12 @@ function refreshIfStale() {
   });
 })();
 
-bindSignalSort();
-renderSignalsTable();
-loadPcData();
-loadFinance();
+if (hasAnalysisTab()) {
+  if (typeof bindSignalSort === 'function') bindSignalSort();
+  if (typeof renderSignalsTable === 'function') renderSignalsTable();
+  if (typeof loadPcData === 'function') loadPcData();
+  if (typeof loadFinance === 'function') loadFinance();
+}
 loadViolenceData(() => { lastRefreshAt = Date.now(); });
 lastRefreshAt = Date.now();
 

@@ -1,27 +1,28 @@
 # KDI-2027-NEVER-Dashboard
 
-A single-page dashboard for Nigeria's 2027 election cycle. It brings together
-recorded violence incidents, the PESEA peace-committee monitor, and published
-party-finance filings, and reads them through one set of cross-filters.
+A single-page dashboard for Nigeria's 2027 election cycle. The current release
+shows the Overview violence tracker (choropleth map, LGA drill-down, KPI
+summary, trend/actor breakdown, geopolitical-zone cards, and top-10 state
+leagues). The PESEA early-warning, signals, and party-finance Analysis modules
+remain in the repository for future releases and are unloaded while the
+Analysis tab is hidden.
 
 ## What is in the repository
 
 | File | Purpose |
 | --- | --- |
-| `dashboard.html` | The dashboard markup. Loads `styles.css` and the `js/` files. |
+| `dashboard.html` | Dashboard markup. Loads `styles.css` and the active `js/` modules. |
 | `styles.css` | All dashboard styles (theme tokens, layout, map, pages). |
-| `js/core.js` | Theme, sheet endpoints, LGA/district identity, derived columns, cross-filter plumbing, tab switching. |
+| `js/core.js` | Theme, violence sheet endpoint, LGA/district identity, derived columns, cross-filter state, tab switching. |
 | `js/map.js` | Leaflet national map, state label placement, hover cards, LGA drill-down. |
-| `js/charts.js` | Ranked bar lists, state league, trend chart, selection state, KPI strip. |
-| `js/data.js` | Aggregation over slicers and chart picks; violence-sheet loader. |
-| `js/signals.js` | State signals table and actor–action dynamics. |
-| `js/finance.js` | Party finance page. |
-| `js/pesea.js` | PESEA peace-committee early-warning monitor. |
+| `js/charts.js` | Ranked bar lists, geopolitical-zone cards, state leagues, trend chart, selection state, KPI strip. |
+| `js/data.js` | Aggregation over slicers and chart picks, slicer controls, network helpers, and violence-sheet loader. |
 | `js/main.js` | Auto refresh and page boot. |
+| `js/signals.js`, `js/finance.js`, `js/pesea.js` | Analysis-tab modules (signals/dynamics, party finance, PESEA monitor); kept dormant while the Analysis tab is hidden. |
 | `index.html` | Redirects the bare GitHub Pages URL to `dashboard.html`. |
 | `nga_states.geojson` | State boundaries for the national map. |
 | `lgas/*.geojson` | LGA boundaries, one file per state, used by the state drill-down. |
-| `senatorial_districts.js` | LGA-to-senatorial-district lookup. |
+| `senatorial_districts.js` | LGA-to-senatorial-district lookup covering all 774 LGAs. |
 | `lga_aliases.js` | Sheet-to-boundary LGA spelling map. The header comment records how each pair was matched. |
 | `favicon.svg`, `kimpact-logo.jpg` | Branding assets. |
 
@@ -44,64 +45,28 @@ python -m http.server 8777
 ## Data
 
 The page loads its live data at runtime from published Google Sheets CSV
-endpoints. The endpoint URLs are constants near the top of their sections in
-`dashboard.html` (`googleSheetCSV` for the violence records, `pcSheetCSV` for the
-peace-committee monitor, and `FINANCE_SHEET_CSV` for party finance). Nothing is
-baked into the repository, so a change to a published sheet appears on the next
-page load.
+endpoints (`googleSheetCSV` in `js/core.js`; and for the dormant Analysis
+chapters, `pcSheetCSV` in `js/pesea.js` and `FINANCE_SHEET_CSV` in
+`js/finance.js`). Nothing is baked into the repository, so a change to a
+published sheet appears on the next page load or two-minute refresh.
 
 - **Violence records** — incident-level rows with date, state, LGA, category,
-  fatalities, perpetrators and forms of violence.
-- **PESEA monitor** — weekly peace-committee checklist answers, mapped onto the
-  nine ESRA dimensions plus a cross-cutting gender lens.
-- **Party finance** — 2027 presidential campaign expenditure by party.
+  fatalities, perpetrators, victims, and forms of violence.
+- **PESEA monitor** — weekly peace-committee checklist answers mapped onto the
+  nine ESRA dimensions plus a cross-cutting gender lens (Analysis module).
+- **Party finance** — 2027 presidential campaign expenditure by party (Analysis
+  module).
 
 All figures are descriptive. Party allegations come from monitor reports and are
 not findings; recorded zero counts do not establish an absence of violence.
 
-## Campaign print-advert monitoring
-
-- `campaign-print-adverts.csv` holds the monitor records of campaign print adverts.
-- `scrape_newstand.py` collects the public edition data from newstand.tech for
-  Daily Trust, ThisDay and Vanguard from August 2026 to today, and writes
-  `newstand-review-queue.csv` with the date, cover image link and front-page
-  headlines of each edition. Run `python scrape_newstand.py --until 2027-01-31`
-  to continue to January 2027. Already-seen editions are cached in
-  `newstand-cache.json`.
-- Full inside pages on newstand.tech are paid and the reader is disallowed in
-  `robots.txt`, so the script does not open them. A monitor must open the cover
-  image and record each advert in the CSV. Punch, Saturday Punch, Weekend Trust
-  and The Guardian have no public publication page on newstand.tech.
-
-## Campaign print-adverts: e-paper scraper
-
-- `scrape_epapers.py` downloads public e-paper PDFs for ThisDay and The Guardian
-  from 2026-08-01 onward, extracts page text, OCRs image-only pages with the
-  Windows OCR engine, and flags pages that look like party campaign adverts.
-  Detected pages are appended to `campaign-print-adverts.csv` (marked
-  `AUTO-DETECTED`, with cost, LGA and state left for a monitor to verify) and to
-  `epaper-advert-candidates.csv` with the full page text for review. Pages that
-  name a party or candidate but lack clear campaign wording are written only to
-  the candidates file and marked `REVIEW (possible advert)`.
-- The detector only accepts full-page image pages (empty text layer) shorter
-  than 3,500 characters with campaign wording (vote, re-elect, support group,
-  mega rally and similar), a party or candidate, little news wording and no
-  award/tribute/birthday subject. News and opinion pages are skipped.
-- Run `python scrape_epapers.py --from 2026-12-17 --until 2027-01-15` to continue
-  to 15 January 2027. Already-processed issues are cached in `epaper-cache.json`.
-- If `campaign-print-adverts.csv` is open in Excel, the append fails; close it
-  and run `python scrape_epapers.py --from-cache` to add the cached rows.
-- Requires `pypdf`, `pymupdf`, `numpy` and the `winrt-Windows-*` packages.
-- Punch and Daily Trust use PressReader and Vanguard's digital paper is a paid
-  download, so those three cannot be read without a subscription. ThisDay and
-  Guardian PDF links are public.
-
 ## Notes
 
-- The dashboard follows a light/dark theme from the user's system preference.
-- Filters, chart picks and the state drill-down share one cross-filter state;
+- The dashboard follows a light/dark theme from the user's system preference
+  (with a manual toggle persisted in `localStorage`).
+- Filters, chart picks, and the state drill-down share one cross-filter state;
   removing a chip or pressing **Clear all** resets the view.
-- The map tooltip prints a threat score: half incidents, half deaths, scaled
-  to the current comparison. States are coloured on that same score (red is
-  high, green is low), and the most-severe ten states and the geopolitical
-  zone card are ranked on it.
+- The map fills states by a 0–100 severity score (half incidents, half deaths,
+  scaled to the current comparison) while printing incident counts on each
+  state. Below the map, four cards show incidents by zone, fatalities by zone,
+  top 10 states by incidents, and top 10 states by fatalities.

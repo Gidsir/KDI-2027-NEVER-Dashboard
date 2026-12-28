@@ -110,7 +110,6 @@ let heatDim = 'all';   // 'all' compares dimensions, a key opens one
 const heatOpen = new Set();   // zones stay folded until the reader opens one
 
 const PC_WEEK_FMT = new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'short' });
-const pctOf = (flag, n) => (n ? Math.round((flag / n) * 100) : null);
 
 // Reporting windows arrive as "2026-10-19 to 2026-10-25", and a few as a
 // single day. The end date is what puts a report in a week.
@@ -399,8 +398,7 @@ function renderWatchStrip(model) {
   host.onclick = e => {
     const tile = e.target.closest('.ew-tile');
     if (!tile) return;
-    sel.state = sel.state === tile.dataset.state ? null : tile.dataset.state;
-    updateView();
+    setSel('state', tile.dataset.state);
   };
 }
 
@@ -711,7 +709,7 @@ function renderHeat(model, vRows) {
 
   const table = document.getElementById('heatTable');
   if (table) {
-    const pick = state => { sel.state = sel.state === state ? null : state; updateView(); };
+    const pick = state => setSel('state', state);
     const fold = zone => {
       if (heatOpen.has(zone)) heatOpen.delete(zone);
       else heatOpen.add(zone);
@@ -891,118 +889,4 @@ function chapterStamp(when, stale) {
   el.title = stale
     ? 'The PESEA monitor sheet could not be read; these are the last numbers saved in this browser.'
     : 'Time of the last successful read of the PESEA monitor sheet.';
-}
-
-// ---- network helpers ---------------------------------------------
-// Every read is bounded: a hung request used to leave `refreshing` stuck
-// forever, silently freezing the two-minute refresh.
-const FETCH_TIMEOUT_MS = 20000;
-
-function fetchText(url, bustCache) {
-  const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
-  const timer = ctrl ? setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS) : null;
-  const href = bustCache ? url + '&_=' + Date.now() : url;
-  return fetch(href, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
-    .then(res => {
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      return res.text();
-    })
-    .finally(() => { if (timer) clearTimeout(timer); });
-}
-
-// One banner element, several sheets: notes are kept per source so the
-// violence log finishing cleanly cannot wipe the finance warning.
-const bannerNotes = {};
-function setBannerNote(source, text, title) {
-  if (text) bannerNotes[source] = { text, title: title || '' };
-  else delete bannerNotes[source];
-  const first = Object.keys(bannerNotes)[0];
-  setDataBanner(first ? bannerNotes[first].text : '',
-               first ? bannerNotes[first].title : '');
-}
-
-function setDataBanner(text, title) {
-  const el = document.getElementById('data-banner');
-  if (!el) return;
-  if (!text) {
-    el.hidden = true;
-    el.textContent = '';
-    el.title = '';
-    return;
-  }
-  el.textContent = text;
-  el.title = title || '';
-  el.hidden = false;
-}
-
-// The violence sheet is the one dataset every page depends on, so it keeps
-// a browser-local copy and says so when it has to fall back to it.
-const VIOLENCE_CACHE = 'never-violence-cache-v1';
-let lastViolenceText = null;
-
-function readViolenceCache() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(VIOLENCE_CACHE) || 'null');
-    return saved && saved.text ? saved : null;
-  } catch (e) {
-    return null;
-  }
-}
-
-function writeViolenceCache(text) {
-  try {
-    localStorage.setItem(VIOLENCE_CACHE, JSON.stringify({ ts: Date.now(), text: text }));
-  } catch (e) {
-    // Private mode or a full quota: caching is a bonus, not a requirement.
-  }
-}
-
-function ingestViolenceCsv(text) {
-  const parsed = Papa.parse(text, { header: true, skipEmptyLines: true });
-  const rows = (parsed.data || []).filter(r => r && (r['Report ID'] || r.State));
-  if (!rows.length) return false;
-  ingest(rows);
-  return true;
-}
-
-// A cache-buster per load: the published CSV can otherwise be served from
-// the browser's cache, which would show a stale row count after the sheet
-// is edited. The blank parameter is ignored by Google's publisher.
-function loadViolenceData(done) {
-  fetchText(googleSheetCSV, true)
-    .then(text => {
-      // The two-minute refresh usually returns the same bytes; rebuilding
-      // the tables would only disturb scroll position and focus.
-      // Unchanged bytes still count as a good read: clear any warning that
-      // an earlier failure raised, then leave the tables alone.
-      if (text === lastViolenceText && rawRows.length) {
-        setBannerNote('violence', '');
-        return;
-      }
-      if (!ingestViolenceCsv(text)) throw new Error('no usable rows');
-      lastViolenceText = text;
-      writeViolenceCache(text);
-      setBannerNote('violence', '');
-    })
-    .catch(err => {
-      console.error('Could not download the published sheet:', err);
-      if (rawRows.length) {
-        setBannerNote('violence', '⚠ Could not refresh violence data — showing the last read',
-          'The published violence sheet did not answer in time.');
-        return;
-      }
-      const cached = readViolenceCache();
-      if (cached && ingestViolenceCsv(cached.text)) {
-        lastViolenceText = cached.text;
-        const when = new Date(cached.ts).toLocaleString('en-GB', {
-          day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'
-        });
-        setBannerNote('violence', '⚠ Violence sheet unreachable — using a cached copy from ' + when,
-          'The published violence sheet could not be read; these are the last numbers saved in this browser.');
-      } else {
-        setBannerNote('violence', '⚠ Violence data unavailable — reload when the sheet is reachable',
-          'The published violence sheet could not be read and no cached copy is available.');
-      }
-    })
-    .finally(() => { if (done) done(); });
 }

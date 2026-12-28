@@ -10,7 +10,8 @@ if (window.ChartDataLabels) Chart.register(window.ChartDataLabels);
 // ============================================================
 // Theme - one token set in <style>, two skins
 // ============================================================
-// Boots before anything paints: the saved choice, else the OS setting.
+// Boots before anything paints (paired with the inline <head> script in
+// dashboard.html so light-mode users never see a dark flash).
 (function initTheme() {
   let saved = null;
   try { saved = localStorage.getItem('never-theme'); } catch (e) {}
@@ -108,7 +109,12 @@ function districtRows() {
 // Derived columns — direct ports of the Power BI DAX measures
 // ============================================================
 // DAX uses UPPER(TRIM('df'[State])) matched against these aliases.
-const FCT_ALIASES = new Set(['FEDERAL CAPITAL TERRITORY', 'FCT', 'ABUJA']);
+const FCT_ALIASES = new Set([
+  'FEDERAL CAPITAL TERRITORY',
+  'ABUJA FEDERAL CAPITAL TERRITORY',
+  'FCT',
+  'ABUJA'
+]);
 
 // Build a local-midnight timestamp for a D, M, Y triple so day-level
 // comparisons (>=, =, <=) behave exactly like DAX's DATE() + INT().
@@ -187,9 +193,7 @@ const live = {
   victimCounts: {},
   totalIncidents: 0,
   totalFatalities: 0,
-  epicenter: null,
-  dateRange: '',
-  loaded: false
+  epicenter: null
 };
 
 let rawRows = [];            // normalised rows kept for re-aggregation
@@ -261,11 +265,14 @@ const lgaCache = {};      // canonical state -> its FeatureCollection
 // ============================================================
 // 1. Tab Switching
 // ============================================================
-// Analysis steps: one chapter is shown at a time. A chart built while
-// its chapter was hidden measures 0x0, so every switch resizes the
-// charts and rebuilds any that stayed stuck at zero width.
-const ANALYSIS_STEPS = ['chapter-tension', 'chapter-actors',
-  'chapter-compare', 'chapter-money'];
+function hasAnalysisTab() {
+  return !!document.getElementById('tab-analysis');
+}
+
+function isAnalysisActive() {
+  const page = document.getElementById('page-analysis');
+  return !!page && !page.classList.contains('hidden');
+}
 
 // resizeCharts() already exists further down for viewport changes.
 function rebuildStuckCharts() {
@@ -278,71 +285,23 @@ function rebuildStuckCharts() {
   });
 }
 
-function setChapter(id) {
-  if (ANALYSIS_STEPS.indexOf(id) < 0) id = ANALYSIS_STEPS[0];
-  ANALYSIS_STEPS.forEach(key => {
-    const el = document.getElementById(key);
-    if (el) el.classList.toggle('is-active', key === id);
-  });
-  document.querySelectorAll('.tab-menu-item').forEach(el => {
-    const on = el.dataset.chapter === id;
-    el.classList.toggle('is-current', on);
-    el.setAttribute('aria-current', on ? 'page' : 'false');
-  });
-  const page = document.getElementById('page-analysis');
-  if (page) page.scrollTop = 0;
-  resizeCharts();
-  requestAnimationFrame(resizeCharts);
-  setTimeout(() => { resizeCharts(); rebuildStuckCharts(); }, 120);
-}
-
-// The Analysis tab lists its pages: pick one and that chapter opens.
-function setAnalysisMenu(open) {
-  const menu = document.getElementById('analysis-menu');
-  const btn = document.getElementById('tab-analysis');
-  if (!menu || !btn) return;
-  menu.classList.toggle('is-open', open);
-  btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-}
-
-function closeAnalysisMenu() { setAnalysisMenu(false); }
-
-function toggleAnalysisMenu(event) {
-  if (event) event.stopPropagation();
-  const menu = document.getElementById('analysis-menu');
-  const open = !!menu && !menu.classList.contains('is-open');
-  if (open && document.getElementById('page-analysis').classList.contains('hidden')) {
-    switchTab('analysis');
-  }
-  setAnalysisMenu(open);
-}
-
-function openChapter(id) {
-  closeAnalysisMenu();
-  switchTab('analysis');
-  setChapter(id);
-}
-
-document.addEventListener('click', event => {
-  if (!event.target.closest || !event.target.closest('#analysis-menu')) closeAnalysisMenu();
-});
-document.addEventListener('keydown', event => {
-  if (event.key === 'Escape') closeAnalysisMenu();
-});
-
 function switchTab(tabId) {
+  const targetPage = document.getElementById('page-' + tabId);
+  const targetTab = document.getElementById('tab-' + tabId);
+  if (!targetPage || !targetTab) return;
+
   document.querySelectorAll('main').forEach(el => el.classList.add('hidden'));
   document.querySelectorAll('.tabs .tab').forEach(el => el.classList.remove('is-active'));
 
-  document.getElementById('page-' + tabId).classList.remove('hidden');
-  if (tabId !== 'analysis') closeAnalysisMenu();
-  document.getElementById('tab-' + tabId).classList.add('is-active');
+  targetPage.classList.remove('hidden');
+  targetTab.classList.add('is-active');
 
-  // The Report Summary block is shared: it lives in the overview's left
-  // rail and is re-parented into the Analysis page when that tab opens.
+  // The Report Summary block is shared when another page provides a slot.
   const strip = document.getElementById('kpi-strip');
   const slot = document.getElementById('kpi-slot-' + tabId);
   if (strip && slot && strip.parentElement !== slot) slot.appendChild(strip);
+
+  if (tabId === 'analysis' && view) updateCharts();
 
   // Charts on a hidden page measure as 0x0, so force a resize once shown:
   // the immediate pass catches the common case, then the frame and timer

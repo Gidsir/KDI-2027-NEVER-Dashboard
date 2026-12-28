@@ -200,8 +200,7 @@ function renderSignalsTable() {
 
     const tr = e.target.closest('tr[data-state]');
     if (!tr) return;
-    sel.state = sel.state === tr.dataset.state ? null : tr.dataset.state;
-    updateView();
+    setSel('state', tr.dataset.state);
   };
 
   host.onkeydown = e => {
@@ -218,13 +217,17 @@ function renderSignalsTable() {
 // Filtering a zone means selecting its states in the state slicer, so the
 // KPIs, the map and every other visual narrow to it together.
 function filterToZone(zone) {
-  const states = Object.keys(signalModel().zones)
-    .filter(z => z === zone)
-    .reduce((acc, z) => acc.concat(signalModel().zones[z].states.map(s => s.state)), []);
+  const model = signalModel();
+  const group = model.zones[zone];
+  const states = group ? group.states.map(s => s.state) : [];
 
   if (!states.length) return;
   signalOpen.add(zone);
   filters.states = states;
+  if (sel.state && states.indexOf(sel.state) < 0) {
+    sel.state = null;
+    sel.district = null;
+  }
   syncStateSlicer();
   renderStateOptions('');
   aggregate();
@@ -281,12 +284,14 @@ function dynamicsWindows(rows) {
 
   const recentStart = monthStart(anchor);
   const recentEnd = endOfDay(anchor);
+  const recentLast = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate());
 
   const priorStart = new Date(anchor.getFullYear(), anchor.getMonth() - 1, 1);
-  const priorLast = daysInMonth(priorStart.getFullYear(), priorStart.getMonth());
-  const priorDay = Math.min(anchor.getDate(), priorLast);
+  const priorLastDay = daysInMonth(priorStart.getFullYear(), priorStart.getMonth());
+  const priorDay = Math.min(anchor.getDate(), priorLastDay);
+  const priorLast = new Date(priorStart.getFullYear(), priorStart.getMonth(), priorDay);
   const priorEnd = new Date(priorStart.getFullYear(), priorStart.getMonth(), priorDay + 1);
-  return { priorStart, priorEnd, recentStart, recentEnd };
+  return { priorStart, priorEnd, priorLast, recentStart, recentEnd, recentLast };
 }
 
 function shortDate(date) {
@@ -352,8 +357,8 @@ function renderDynamics() {
   const stamp = document.getElementById('dynamics-windows');
   if (stamp) {
     stamp.innerHTML = win
-      ? 'Prior ' + escHtml(shortDate(win.priorStart)) + ' &ndash; ' + escHtml(shortDate(win.priorEnd)) +
-        ' | Recent ' + escHtml(shortDate(win.recentStart)) + ' &ndash; ' + escHtml(shortDate(win.recentEnd))
+      ? 'Prior ' + escHtml(shortDate(win.priorStart)) + ' &ndash; ' + escHtml(shortDate(win.priorLast)) +
+        ' | Recent ' + escHtml(shortDate(win.recentStart)) + ' &ndash; ' + escHtml(shortDate(win.recentLast))
       : 'No dated records';
   }
 
@@ -481,8 +486,7 @@ function renderDynamics() {
   host.onclick = e => {
     const tr = e.target.closest('tr[data-state]');
     if (!tr) return;
-    sel.state = sel.state === tr.dataset.state ? null : tr.dataset.state;
-    updateView();
+    setSel('state', tr.dataset.state);
   };
 
   host.onkeydown = e => {

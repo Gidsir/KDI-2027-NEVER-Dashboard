@@ -26,9 +26,6 @@
  *   Obi Ngwa      1   boundary file spells it Obi Nwga
  *   Nasarawa      1   boundary file spells it Nassarawa
  *   Mbaitoli      1   boundary file spells it Mbatoli
- *
- * Not fixable here: Ngaski (2 Kebbi rows) has no polygon in kebbi.geojson —
- * its sliver falls on the Niger side of the border and sits in niger.geojson.
  */
 window.LGA_ALIASES = {
   'ABUJAFEDERALCAPITALTERRITORY|ABUJA': 'MUNICIPALAREACOUNCIL',

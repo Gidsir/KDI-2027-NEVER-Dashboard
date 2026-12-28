@@ -66,14 +66,9 @@ function fillAgg(target, rows) {
   target.stateForms = {};
   target.statePerps = {};
   target.stateVictims = {};
-  target.perpVictim = {};
-  target.formPerp = {};
   target.totalIncidents = 0;
   target.totalFatalities = 0;
   target.epicenter = null;
-  target.dateRange = '';
-
-  const dates = [];
 
   rows.forEach(r => {
     target.totalIncidents++;
@@ -103,35 +98,15 @@ function fillAgg(target, rows) {
     r._perps.forEach(p => countInto(perState(target.statePerps, r._state), p));
     r._victims.forEach(v => countInto(perState(target.stateVictims, r._state), v));
 
-    // Cross-tabs for the matrix. Each record contributes at most one link
-    // per pair, so a repeated name on one row cannot inflate a cell.
-    const links = new Set();
-    r._perps.forEach(p => r._victims.forEach(v => links.add('p\u0001' + p + '\u0001' + v)));
-    r._forms.forEach(f => r._perps.forEach(p => links.add('f\u0001' + f + '\u0001' + p)));
-    links.forEach(link => {
-      const cut = link.indexOf('\u0001');
-      const kind = link.slice(0, cut);
-      const rest = link.slice(cut + 1);
-      const mid = rest.indexOf('\u0001');
-      const a = rest.slice(0, mid);
-      const b = rest.slice(mid + 1);
-      const box = kind === 'p' ? target.perpVictim : target.formPerp;
-      if (!box[a]) box[a] = {};
-      box[a][b] = (box[a][b] || 0) + 1;
-    });
-
     if (r._sd) {
       countInto(target.districtIncidents, r._sd);
       target.districtFatalities[r._sd] =
         (target.districtFatalities[r._sd] || 0) + r._fatalities;
     }
-
-    if (r._date) dates.push(r._date);
   });
 
   // Store the state name itself, not the [label, value] pair.
   target.epicenter = (topEntries(target.stateIncidents, 1)[0] || [])[0] || null;
-  target.dateRange = formatRange(dates);
 }
 
 // Aggregates for one visual: slicers + every selection except `exclude`.
@@ -146,7 +121,7 @@ function aggOf(exclude) {
 // unchanged — it only ever sees slicer filters) and the view together.
 function aggregate() {
   fillAgg(live, rawRows.filter(matchesFilters));
-  live.loaded = true;
+  buildYearOptions();
   updateView();
 }
 
@@ -185,11 +160,16 @@ function setFilter(key, value) {
 
   if (rawRows.length) aggregate();
 
-  // The option counts follow the other slicers, so refresh an open panel.
+  // The option counts follow the other slicers, so refresh any open panel.
   const panel = document.getElementById('state-panel');
   if (panel && !panel.classList.contains('hidden')) {
     const search = document.getElementById('state-search');
     renderStateOptions(search ? search.value : '');
+  }
+  const periodPanel = document.getElementById('period-panel');
+  if (periodPanel && !periodPanel.classList.contains('hidden')) {
+    renderPeriodOptions();
+    syncPeriodSlicer();
   }
 }
 
@@ -311,6 +291,8 @@ function toggleStateSlicer() {
   if (!panel || !btn) return;
 
   const open = panel.classList.contains('hidden');
+  closePeriodSlicer();
+  closeDateSlicer();
   panel.classList.toggle('hidden', !open);
   btn.setAttribute('aria-expanded', String(open));
 
@@ -336,6 +318,7 @@ function closeStateSlicer() {
 function clearStateSlicer() {
   if (filters.states && !filters.states.length) return;
   filters.states = [];
+  if (sel.state) { sel.state = null; sel.district = null; }
   syncStateSlicer();
   if (rawRows.length) aggregate();
 
@@ -361,6 +344,27 @@ document.addEventListener('click', e => {
   if (dateField && !dateField.contains(e.target)) closeDateSlicer();
 });
 
+// Counts for the year dropdown under all OTHER active slicers, so the
+// figures beside each year match what picking that year actually yields.
+function yearOptionCounts() {
+  const counts = {};
+  rawRows.forEach(r => {
+    if (!r._date) return;
+    if (filters.category !== 'all' && r._category !== filters.category) return;
+    if (filters.cycle !== 'all' && r._cycle !== filters.cycle) return;
+    if (!periodSelected(r._period)) return;
+    if (filters.dateFrom || filters.dateTo) {
+      const t = r._date.getTime();
+      if (filters.dateFrom && t < filters.dateFrom.getTime()) return;
+      if (filters.dateTo && t > filters.dateTo.getTime() + 86399999) return;
+    }
+    if (filters.states && filters.states.indexOf(r._state) < 0) return;
+    const yr = String(r._date.getFullYear());
+    counts[yr] = (counts[yr] || 0) + 1;
+  });
+  return counts;
+}
+
 // Year dropdown, newest first, from the years the sheet actually has. A
 // year that disappears from the data clears the pick instead of leaving
 // the dashboard filtered to nothing.
@@ -370,6 +374,7 @@ function buildYearOptions() {
 
   if (filters.year !== 'all' && !yearCounts[filters.year]) filters.year = 'all';
 
+  const activeCounts = yearOptionCounts();
   const years = Object.keys(yearCounts).sort((a, b) => b - a);
   selEl.innerHTML = '';
 
@@ -381,7 +386,7 @@ function buildYearOptions() {
   years.forEach(y => {
     const opt = document.createElement('option');
     opt.value = y;
-    opt.textContent = y + ' (' + yearCounts[y].toLocaleString() + ')';
+    opt.textContent = y + ' (' + (activeCounts[y] || 0).toLocaleString() + ')';
     selEl.appendChild(opt);
   });
 
@@ -532,14 +537,34 @@ function periodSelected(period) {
 // The list follows the chosen cycle, so pairings that cannot exist (a
 // general election counted inside Osun's pre-election window) are never
 // offered.
-function periodCountsFor() {
+function cyclePeriodsMap() {
   return filters.cycle === 'all'
     ? periodCounts
     : (periodCountsByCycle[filters.cycle] || {});
 }
 
+// Counts beside each period checkbox reflect all OTHER active slicers.
+function periodOptionCounts() {
+  const counts = {};
+  rawRows.forEach(r => {
+    if (filters.category !== 'all' && r._category !== filters.category) return;
+    if (filters.cycle !== 'all' && r._cycle !== filters.cycle) return;
+    if (filters.year !== 'all' &&
+        (!r._date || String(r._date.getFullYear()) !== filters.year)) return;
+    if (filters.dateFrom || filters.dateTo) {
+      if (!r._date) return;
+      const t = r._date.getTime();
+      if (filters.dateFrom && t < filters.dateFrom.getTime()) return;
+      if (filters.dateTo && t > filters.dateTo.getTime() + 86399999) return;
+    }
+    if (filters.states && filters.states.indexOf(r._state) < 0) return;
+    counts[r._period] = (counts[r._period] || 0) + 1;
+  });
+  return counts;
+}
+
 function presentPeriods() {
-  const counts = periodCountsFor();
+  const counts = cyclePeriodsMap();
   return PERIOD_ORDER.filter(p => counts[p]);
 }
 
@@ -574,7 +599,7 @@ function renderPeriodOptions() {
   const host = document.getElementById('period-list');
   if (!host) return;
 
-  const counts = periodCountsFor();
+  const counts = periodOptionCounts();
   const list = presentPeriods();
 
   // A picked period the current cycle does not contain is dropped. Two
@@ -600,7 +625,7 @@ function renderPeriodOptions() {
     return '<label class="state-opt">' +
       '<input type="checkbox" value="' + escAttr(p) + '"' + (on ? ' checked' : '') + '>' +
       '<span>' + escHtml(p) + '</span>' +
-      '<span class="n">' + counts[p].toLocaleString() + '</span>' +
+      '<span class="n">' + (counts[p] || 0).toLocaleString() + '</span>' +
     '</label>';
   }).join('');
 
@@ -639,6 +664,8 @@ function togglePeriodSlicer() {
   if (!panel || !btn) return;
 
   const open = panel.classList.contains('hidden');
+  closeStateSlicer();
+  closeDateSlicer();
   panel.classList.toggle('hidden', !open);
   btn.setAttribute('aria-expanded', String(open));
   if (open) { renderPeriodOptions(); syncPeriodSlicer(); }
@@ -691,6 +718,11 @@ function byReportId(rows) {
   return kept;
 }
 
+function parseNumber(val) {
+  const m = String(val == null ? '' : val).replace(/,/g, '').match(/\d+(?:\.\d+)?/);
+  return m ? parseFloat(m[0]) : 0;
+}
+
 function ingest(rows) {
   // Normalise once so re-aggregating on slicer change is cheap.
   // Derived measures are computed here, exactly as DAX would on refresh.
@@ -721,7 +753,6 @@ function ingest(rows) {
     const state = canonicalState(rawState);
 
     return {
-      _id: String(r['Report ID'] || '').trim(),
       _state: state,
       // Key into live.lgaIncidents: NORMALISED_STATE|NORMALISED_BOUNDARY_LGA.
       // Resolves sheet spellings via LGA_ALIASES; null when the cell is
@@ -730,13 +761,13 @@ function ingest(rows) {
       // The sheet's own spelling, kept for display (epicenter card).
       _lgaName: String(r.LGA || '').trim(),
       // Senatorial district, from senatorial_districts.js. Null when the
-      // sheet gives no usable LGA — those rows stay out of the matrix's
-      // district view only, exactly like the LGA drilldown.
+      // sheet gives no usable LGA — those rows stay out of the district
+      // view only, exactly like the LGA drilldown.
       _sd: districtFor(state, r.LGA),
       _category: String(r['Category of violence'] || '').trim(),
       _cycle: cycle,
       _period: period,
-      _fatalities: parseFloat(String(r.Fatalities).replace(/[^0-9.]/g, '')) || 0,
+      _fatalities: parseNumber(r.Fatalities),
       _forms: splitList(r['Form of violence']),
       _perps: splitList(r['Perpetrators category']),
       _victims: splitList(r['Victims category']),
@@ -803,4 +834,118 @@ function setTheme(mode, remember) {
 
 function toggleTheme() {
   setTheme(currentTheme() === 'dark' ? 'light' : 'dark');
+}
+
+// ---- network helpers & violence-sheet loader ----------------------
+// Every read is bounded: a hung request used to leave `refreshing` stuck
+// forever, silently freezing the two-minute refresh.
+const FETCH_TIMEOUT_MS = 20000;
+
+function fetchText(url, bustCache) {
+  const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS) : null;
+  const href = bustCache ? url + '&_=' + Date.now() : url;
+  return fetch(href, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
+    .then(res => {
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.text();
+    })
+    .finally(() => { if (timer) clearTimeout(timer); });
+}
+
+// One banner element, several sheets: notes are kept per source so one
+// sheet finishing cleanly cannot wipe another sheet's warning.
+const bannerNotes = {};
+function setBannerNote(source, text, title) {
+  if (text) bannerNotes[source] = { text, title: title || '' };
+  else delete bannerNotes[source];
+  const first = Object.keys(bannerNotes)[0];
+  setDataBanner(first ? bannerNotes[first].text : '',
+               first ? bannerNotes[first].title : '');
+}
+
+function setDataBanner(text, title) {
+  const el = document.getElementById('data-banner');
+  if (!el) return;
+  if (!text) {
+    el.hidden = true;
+    el.textContent = '';
+    el.title = '';
+    return;
+  }
+  el.textContent = text;
+  el.title = title || '';
+  el.hidden = false;
+}
+
+// The violence sheet is the core dataset, so it keeps a browser-local copy
+// and says so when it has to fall back to it.
+const VIOLENCE_CACHE = 'never-violence-cache-v1';
+let lastViolenceText = null;
+
+function readViolenceCache() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(VIOLENCE_CACHE) || 'null');
+    return saved && saved.text ? saved : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function writeViolenceCache(text) {
+  try {
+    localStorage.setItem(VIOLENCE_CACHE, JSON.stringify({ ts: Date.now(), text: text }));
+  } catch (e) {
+    // Private mode or a full quota: caching is a bonus, not a requirement.
+  }
+}
+
+function ingestViolenceCsv(text) {
+  const parsed = Papa.parse(text, { header: true, skipEmptyLines: true });
+  const rows = (parsed.data || []).filter(r => r && (r['Report ID'] || r.State));
+  if (!rows.length) return false;
+  ingest(rows);
+  return true;
+}
+
+// A cache-buster per load: the published CSV can otherwise be served from
+// the browser's cache, which would show a stale row count after the sheet
+// is edited. The blank parameter is ignored by Google's publisher.
+function loadViolenceData(done) {
+  fetchText(googleSheetCSV, true)
+    .then(text => {
+      // The two-minute refresh usually returns the same bytes; rebuilding
+      // the tables would only disturb scroll position and focus.
+      // Unchanged bytes still count as a good read: clear any warning that
+      // an earlier failure raised, then leave the tables alone.
+      if (text === lastViolenceText && rawRows.length) {
+        setBannerNote('violence', '');
+        return;
+      }
+      if (!ingestViolenceCsv(text)) throw new Error('no usable rows');
+      lastViolenceText = text;
+      writeViolenceCache(text);
+      setBannerNote('violence', '');
+    })
+    .catch(err => {
+      console.error('Could not download the published sheet:', err);
+      if (rawRows.length) {
+        setBannerNote('violence', '⚠ Could not refresh violence data — showing the last read',
+          'The published violence sheet did not answer in time.');
+        return;
+      }
+      const cached = readViolenceCache();
+      if (cached && ingestViolenceCsv(cached.text)) {
+        lastViolenceText = cached.text;
+        const when = new Date(cached.ts).toLocaleString('en-GB', {
+          day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'
+        });
+        setBannerNote('violence', '⚠ Violence sheet unreachable — using a cached copy from ' + when,
+          'The published violence sheet could not be read; these are the last numbers saved in this browser.');
+      } else {
+        setBannerNote('violence', '⚠ Violence data unavailable — reload when the sheet is reachable',
+          'The published violence sheet could not be read and no cached copy is available.');
+      }
+    })
+    .finally(() => { if (done) done(); });
 }

@@ -9,7 +9,6 @@
   /* Flat, cool ink. The map is the only deep surface in the product, so
      nothing else here glows, layers or gradients. */
   --bg:            #0A1017;
-  --bg-grad:       none;
   --surface:       #111925;
   --surface-2:     #16202E;
   --surface-3:     #1D2939;
@@ -47,7 +46,6 @@
   /* Cool grey paper and pure white cards. Nothing here is warm: a
      briefing sheet should not read as stationery. */
   --bg:            #EFF2F6;
-  --bg-grad:       none;
   --surface:       #FFFFFF;
   --surface-2:     #F5F8FB;
   --surface-3:     #E9EFF6;
@@ -75,8 +73,6 @@
   --s5: #0D9488;
   --s6: #7C3AED;
   --s7: #64748B;
-
-  --map-bg: #E8EEF7;
 }
 
 /* =====================================================================
@@ -155,41 +151,6 @@ button, select, input { font: inherit; color: inherit; }
 }
 .tab:hover { color: var(--text); }
 .tab.is-active { background: var(--surface); color: var(--accent); box-shadow: 0 1px 2px rgba(0,0,0,.07); }
-
-/* The Analysis tab is a menu of its pages: a click opens the chapter list. */
-.tab-menu { position: relative; }
-.tab-caret { display: inline-flex; align-items: center; gap: 5px; }
-.tab-caret .caret { font-size: 8px; line-height: 1; transition: transform .15s; }
-.tab-menu.is-open .tab-caret .caret { transform: rotate(180deg); }
-.tab-menu-list {
-  display: none; position: absolute; top: calc(100% + 8px); right: 0; z-index: 40;
-  min-width: 330px; max-width: min(430px, calc(100vw - 24px));
-  padding: 5px; border-radius: 11px;
-  background: var(--surface); border: 1px solid var(--border);
-  box-shadow: 0 14px 34px rgba(0,0,0,.24);
-}
-.tab-menu.is-open .tab-menu-list { display: block; }
-.tab-menu-item {
-  appearance: none; display: block; width: 100%;
-  border: 0; background: transparent; cursor: pointer; font-family: inherit;
-  text-align: left; font-size: 12.5px; font-weight: 600; color: var(--text-2);
-  padding: 8px 10px; border-radius: 7px;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  transition: background .12s, color .12s;
-}
-.tab-menu-item:hover { background: var(--surface-2); color: var(--text); }
-.tab-menu-item.is-current { color: var(--accent); background: var(--accent-soft); }
-.tab-menu-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-/* On phones the list spans the tab bar instead of hanging off one tab. */
-@media (max-width: 640px) {
-  .tabs { position: relative; }
-  .tab-menu { position: static; }
-  .tab-menu-list {
-    left: 0; right: 0; top: calc(100% + 6px);
-    min-width: 0; max-width: none;
-  }
-  .tab-menu-item { white-space: normal; line-height: 1.3; }
-}
 
 .theme-toggle {
   display: inline-flex; align-items: center; gap: 6px;
@@ -397,9 +358,6 @@ button, select, input { font: inherit; color: inherit; }
 }
 .card-hint { font-size: 11.5px; font-weight: 500; color: var(--text-3); }
 
-.grid-2 { display: grid; grid-template-columns: 1fr; gap: 12px; }
-@media (min-width: 1024px) { .grid-2 { grid-template-columns: 1fr 1fr; } }
-
 /* =====================================================================
    MAP (container only — the Leaflet setup is untouched)
    ===================================================================== */
@@ -561,32 +519,36 @@ button, select, input { font: inherit; color: inherit; }
 /* =====================================================================
    KPI CARDS
    ===================================================================== */
-.kpi-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-@media (min-width: 900px) { .kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-
+/* Three cards in one row — the strip is horizontal, never a 2+1 grid */
+.kpi-grid {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px; align-items: stretch;
+}
 .kpi {
-  position: relative; overflow: hidden;
+  position: relative; overflow: hidden; min-width: 0;
   background: var(--surface); border: 1px solid var(--border);
-  border-radius: var(--radius); padding: 13px 15px 14px 16px;
+  border-radius: 10px; padding: 11px 12px 12px;
 }
 .kpi.is-danger { --kpi-accent: var(--danger); }
 .kpi.is-ok { --kpi-accent: var(--ok); }
 .kpi-label {
-  font-size: 11px; font-weight: 600; letter-spacing: .01em;
-  text-transform: none; color: var(--text-3);
+  margin-top: 5px; font-size: 10.5px; font-weight: 600;
+  letter-spacing: .01em; line-height: 1.3; text-transform: none;
+  white-space: normal; color: var(--text-3);
 }
 .kpi-value {
-  margin-top: 5px; font-size: 30px; line-height: 1.08; font-weight: 700;
+  margin-top: 2px; font-size: 24px; line-height: 1.05; font-weight: 700;
   letter-spacing: -.015em; color: var(--kpi-accent, var(--accent));
   font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
 }
-.kpi-sub { margin-top: 3px; font-size: 11.5px; font-weight: 500; color: var(--text-3); }
-@media (max-width: 480px) { .kpi-value { font-size: 21px; } }
+.kpi-sub {
+  margin-top: 3px; font-size: 10.5px; font-weight: 500;
+  line-height: 1.3; color: var(--text-3);
+}
 
 /* =====================================================================
    CHART BOXES
    ===================================================================== */
-.chart-card { display: flex; flex-direction: column; }
 canvas { max-width: 100%; }
 
 ::selection { background: var(--accent-soft); }
@@ -689,17 +651,8 @@ canvas { max-width: 100%; }
 @media (max-width: 640px) {
   .actor-trend .trend-box { min-height: 180px; }
 }
-.lower-grid .bar-fill { background: linear-gradient(90deg, var(--accent), var(--indigo)); }
 
-/* Zone panel: each row carries both measures, one bar each */
-.zone-key {
-  display: flex; gap: 16px; margin-bottom: 4px;
-  font-size: 11px; font-weight: 600; color: var(--text-3);
-}
-.zone-key span { display: inline-flex; align-items: center; gap: 5px; }
-.zone-key i { width: 9px; height: 9px; border-radius: 3px; display: inline-block; }
-.zone-key .k-inc { background: var(--accent); }
-.zone-key .k-fat { background: var(--danger); }
+/* Zone & league bar rows */
 .zone-rows { display: flex; flex-direction: column; gap: 1px; flex: 1 1 auto; justify-content: space-between; }
 .zone-row {
   display: grid; grid-template-columns: minmax(88px, 38%) 1fr auto;
@@ -730,17 +683,8 @@ canvas { max-width: 100%; }
   font-size: 12px; font-weight: 700; color: var(--text);
   font-variant-numeric: tabular-nums;
 }
-.zone-nums span {
-  font-size: 10px; font-weight: 700; color: var(--danger);
-  font-variant-numeric: tabular-nums;
-}
 @media (max-width: 640px) {
   .zone-row { grid-template-columns: minmax(80px, 40%) 1fr auto; gap: 8px; }
-}
-/* Stacked, the panels no longer share a row, so the plot gets a set height. */
-@media (max-width: 900px) {
-  .lower-grid { grid-template-columns: 1fr; }
-  .lower-grid > .card { display: block; }
 }
 @media (min-width: 901px) and (max-width: 1023px) {
   .hero #map { max-height: 500px; }
@@ -750,7 +694,7 @@ canvas { max-width: 100%; }
 }
 
 /* =====================================================================
-   STATE LEAGUE  —  the overview's third band
+   STATE LEAGUE  —  the overview's lower band
    ===================================================================== */
 .league-grid {
   grid-column: 1 / -1;
@@ -760,7 +704,7 @@ canvas { max-width: 100%; }
 .league-grid > .card { display: flex; flex-direction: column; min-width: 0; }
 .league-grid .card-head { margin-bottom: 14px; }
 .league-grid .card-title { font-size: 12px; }
-.league-grid .zone-key { margin-bottom: 5px; }.league-grid .zone-rows { flex: 1 1 auto; justify-content: space-between; overflow: visible; }
+.league-grid .zone-rows { flex: 1 1 auto; justify-content: space-between; overflow: visible; }
 .league-grid .zone-row { padding: 2px 7px; }
 /* The league rows carry one measure alone, so the bar can be thicker. */
 .league-grid .zone-row.is-league { grid-template-columns: 68px 1fr auto; gap: 8px; }
@@ -780,15 +724,6 @@ canvas { max-width: 100%; }
    RANKED BAR LISTS
    ===================================================================== */
 .bar-rows { display: flex; flex-direction: column; gap: 1px; }
-
-/* A card of ranked bars always fills its box: the rows share whatever
-   height is left, so a short list (or a list cut down by a cross-filter)
-   still runs from the header to the card's base instead of stopping
-   halfway. */
-.tension-three > .card { display: flex; flex-direction: column; }
-.tension-three > .card > .bar-rows {
-  flex: 1 1 auto; min-height: 0; justify-content: space-between; gap: 0;
-}
 .bar-row {
   display: grid; grid-template-columns: minmax(84px, 50%) 1fr auto;
   align-items: center; gap: 10px; width: 100%;
@@ -840,22 +775,6 @@ canvas { max-width: 100%; }
   gap: 8px; padding: 2px 2px 0;
 }
 .insight-title { font-size: 14px; font-weight: 700; letter-spacing: -.004em; color: var(--text-2); }
-
-/* Three cards in one row — the strip is horizontal, never a 2+1 grid */
-.kpi-grid {
-  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px; align-items: stretch;
-}
-
-/* Sample styling: value first, label under it, accent along the top edge.
-   Type is deliberately small so three cards read in a single line. */
-.kpi { padding: 11px 12px 12px; border-radius: 10px; min-width: 0; }
-.kpi-value { margin-top: 2px; font-size: 24px; line-height: 1.05; }
-.kpi-label {
-  margin-top: 5px; font-size: 10.5px; letter-spacing: .01em; line-height: 1.3;
-  white-space: normal;
-}
-.kpi-sub { margin-top: 3px; font-size: 10.5px; line-height: 1.3; color: var(--text-3); }
 
 /* Segmented control, as in the sample's VICTIMS / PERPETRATORS toggle */
 .seg {
@@ -1013,9 +932,8 @@ canvas { max-width: 100%; }
 .compare-note b { color: var(--text-2); font-weight: 800; }
 
 /* =====================================================================
-   PARTY FINANCE PAGE — campaign spend read against party trouble
+   PARTY FINANCE — campaign spend read against party trouble
    ===================================================================== */
-#page-finance .page-inner { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; }
 .fin-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 @media (min-width: 760px) { .fin-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .fin-kpi {
@@ -1068,91 +986,11 @@ canvas { max-width: 100%; }
 .fin-caveat b { color: var(--text); }
 
 /* =====================================================================
-   TENSION PAGE
-   ===================================================================== */
-#page-tension .page-inner > * { margin-bottom: 12px; }
-#page-tension .page-inner > *:last-child { margin-bottom: 0; }
-
-/* The insight rail redefines .kpi-grid to three columns, so the page
-   restates its own count rather than inheriting the rail's. */
-#page-tension .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-@media (min-width: 860px) {
-  #page-tension .kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-}
-#page-tension .kpi { padding: 11px 14px 12px 15px; border-radius: var(--radius); }
-#page-tension .kpi-value { margin-top: 5px; font-size: 24px; }
-#page-tension .kpi-label { margin-top: 3px; font-size: 11px; letter-spacing: .01em; }
-#page-tension .kpi-sub { margin-top: 4px; font-size: 11.5px; }
-
-.tension-head {
-  display: flex; align-items: flex-start; justify-content: space-between;
-  gap: 14px; flex-wrap: wrap;
-}
-.tension-title { font-size: 14px; font-weight: 700; letter-spacing: -.004em; color: var(--text-2); }
-.tension-head .muted { max-width: 640px; margin-top: 5px; line-height: 1.55; font-size: 11.5px; }
-
-.tension-table { width: 100%; min-width: 520px; border-collapse: collapse; font-size: 12.5px; }
-.tension-table th, .tension-table td { padding: 7px 10px; text-align: left; }
-.tension-table thead th {
-  background: var(--surface-2); color: var(--text-3);
-  font-size: 11px; font-weight: 700; letter-spacing: .01em; text-transform: none;
-  border-bottom: 1px solid var(--border); white-space: nowrap;
-}
-.tension-table td.num, .tension-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
-.tension-table tbody tr { border-bottom: 1px solid var(--border-2); }
-.tension-table tbody tr:hover { background: var(--surface-2); }
-.tension-table .t-state { font-weight: 800; white-space: nowrap; }
-.tension-table .zero { color: var(--text-3); }
-
-/* The trend needs the room: two series and two axes on one plot. The
-   regime table takes the narrow column and scrolls inside a fixed height. */
-@media (min-width: 1024px) {
-  #page-tension .grid-2 { grid-template-columns: minmax(0, 1.95fr) minmax(300px, 1fr); }
-}
-#page-tension .chart-card { display: flex; flex-direction: column; }
-#page-tension .chart-card .trend-box { flex: 1 1 auto; min-height: 220px; height: auto; }
-
-/* Same height as the chart beside it. The row is given one height, the
-   chart fills it, and the regime card stretches to the same box, so the
-   table scrolls inside the card instead of stretching the row. */
-@media (min-width: 1024px) {
-  #page-tension .grid-2 { grid-template-rows: 300px; }
-  #page-tension .chart-card .trend-box { height: auto; min-height: 0; }
-  #page-tension .regime-card { height: 100%; }
-}
-#page-tension .regime-card {
-  display: flex; flex-direction: column;
-  min-height: 0; max-height: none;
-}
-#page-tension .regime-card .table-scroll {
-  flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin;
-}
-/* Collapsed to zones the table is short, so let the rows share the spare
-   height and carry the numbers down to the card's base. Expanded, the rows
-   are taller than the card and the scroll above takes over. */
-#page-tension .regime-card .tension-table { height: 100%; }
-#page-tension .regime-card thead th { position: sticky; top: 0; z-index: 2; }
-#page-tension .regime-card .tension-table { min-width: 0; }
-#page-tension .regime-card .tension-table th,
-#page-tension .regime-card .tension-table td { padding-left: 8px; padding-right: 8px; padding-top: 7px; padding-bottom: 7px; }
-#page-tension .regime-card .tension-table thead th { font-size: 9px; letter-spacing: .04em; }
-#page-tension tr.regime-zone { background: var(--surface-2); cursor: pointer; }
-#page-tension tr.regime-zone:hover { background: var(--surface-3); }
-#page-tension tr.regime-zone .t-state { font-weight: 800; }
-#page-tension tr.regime-zone:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-#page-tension tr.regime-state { cursor: pointer; }
-#page-tension tr.regime-state .t-state { padding-left: 30px; font-weight: 700; color: var(--text-2); }
-
-/* =====================================================================
    EARLY WARNING — the Peace Committee monitor
    One sheet in three bands: the states to watch, the week-by-week drift,
    and the signal × state grid. Warning intensity carries the danger hue
    throughout, so it is never read as the accent used for volume.
    ===================================================================== */
-/* The two page views share one band rhythm. */
-#page-tension .tension-view { display: grid; gap: 12px; align-content: start; min-height: 0; }
-#page-tension .tension-view > * { min-height: 0; margin-bottom: 0; }
-#page-tension .tension-head { align-items: center; }
 
 /* Watch strip: five states on one line, hairlines instead of nested cards. */
 .ew-watch { display: flex; flex-direction: column; min-height: 0; }
@@ -1310,7 +1148,7 @@ button.ew-heat-name-cell:focus-visible { outline: 2px solid var(--accent); outli
 
 /* Methodology sheet: opened over the page so the one-screen layout holds. */
 .method-modal {
-  position: fixed; inset: 0; z-index: 60;
+  position: fixed; inset: 0; z-index: 1500;
   display: grid; place-items: center; padding: 22px;
   background: rgba(4, 7, 12, .62); backdrop-filter: blur(2px);
 }
@@ -1371,41 +1209,12 @@ button.ew-heat-name-cell:focus-visible { outline: 2px solid var(--accent); outli
   border: 1px solid var(--border-2); vertical-align: -2px;
 }
 .method-body .muted { color: var(--text-3); }
-#page-tension .card-head .seg { flex: 0 0 auto; margin-left: auto; }
-#page-tension .card-head .card-hint { flex-basis: 100%; }
-
-/* Same bar markup, stacked: label and value on one line, the track running
-   the full width of the card beneath it. */
-#page-tension .bar-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas: "label value" "track track";
-  align-items: center; gap: 5px 10px;
-  padding: 5px 7px 7px;
-}
-#page-tension .bar-label {
-  grid-area: label; white-space: normal; overflow: visible;
-  text-overflow: clip; line-height: 1.25; font-size: 11.5px;
-}
-#page-tension .bar-value { grid-area: value; font-size: 11.5px; }
-#page-tension .bar-track { grid-area: track; height: 8px; }
-
-/* A filtered slice leaves only a handful of forms; the rows share the
-   card's height so the last bar sits on the base however few there are. */
-#page-tension .tension-three .card {
-  display: flex; flex-direction: column; min-height: 0;
-}
-#page-tension .tension-three .bar-rows { flex: 1 1 auto; justify-content: space-between; }
-.tension-three { display: grid; grid-template-columns: 1fr; gap: 12px; }
-@media (min-width: 1024px) {
-  .tension-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
 
 /* =====================================================================
    ONE SCREEN PER PAGE
    The window is the layout. The header and filter strip take a fixed
    slice, each page divides the rest into bands, and long lists scroll
-   inside their own card. Below 1080px, or in a short window, the
+   inside their own card. Below 1024px, or in a short window, the
    document scrolls normally the way a phone needs it to.
    ===================================================================== */
 @media (min-width: 1024px) and (min-height: 640px) {
@@ -1426,17 +1235,11 @@ button.ew-heat-name-cell:focus-visible { outline: 2px solid var(--accent); outli
   .page-inner { height: 100%; min-height: 0; align-content: stretch; gap: 10px; }
   .page-inner > * { min-height: 0; }
 
-  /* Overview: map and summary rail above, zones and trend below, then the
-     state league. The first two bands keep their natural heights and the
-     page scrolls to the league rather than squeezing ten rows into a
-     sliver. */
+  /* Overview: map and summary rail above, four ranked cards below. */
   #page-overview .page-inner {
     display: grid; grid-template-rows: auto;
     height: auto; min-height: 0;
   }
-  /* The two older bands keep their measured heights and the league runs
-     below them at its natural size, so the page scrolls a little instead
-     of crushing ten rows into the sliver that was left. */
   .overview-grid {
     height: auto;
     grid-template-rows: clamp(360px, 60vh, 640px) auto;
@@ -1449,46 +1252,9 @@ button.ew-heat-name-cell:focus-visible { outline: 2px solid var(--accent); outli
     aspect-ratio: auto;   /* the grid row is the height here */
   }
   .insight { min-height: 0; overflow: hidden; }
-  .lower-grid { min-height: 0; }
-  .lower-grid > .card { overflow: hidden; }
   .zone-rows { overflow-y: auto; scrollbar-width: thin; }
   .insight .bar-rows { overflow-y: auto; scrollbar-width: thin; }
   .insight > .card:last-child { overflow: hidden; }
-
-  /* Tension is a stack of bands that adds up to the window; every long
-     list scrolls inside its own card, so the page itself never scrolls. */
-  #page-tension .page-inner {
-    display: grid; grid-template-rows: auto minmax(0, 1fr);
-    height: 100%; min-height: 0; overflow: hidden;
-  }
-  #page-tension .tension-view { height: 100%; gap: 10px; align-content: stretch; }
-  /* The trend reads as a strip, not a wall: the band is given one height
-     and the page keeps its figures and states-to-watch at the top. */
-  #page-tension .tension-view.is-ew { grid-template-rows: auto auto 330px; align-content: start; }
-  /* The four figures run as one inline row here, as on the Threat page. */
-  #page-tension .kpi { display: flex; align-items: baseline; gap: 9px; padding: 6px 12px 7px; }
-  #page-tension .kpi-value { margin: 0; font-size: 21px; }
-  #page-tension .kpi-label { margin: 0; white-space: nowrap; }
-  #page-tension .kpi-sub { display: none; }
-  /* Tighter cards and a smaller level switch leave the matrix more room
-     for rows inside the same band. */
-  #page-tension .card { padding: 10px 12px 11px; }
-  #page-tension .card-head .seg { padding: 2px; gap: 3px; }
-  #page-tension .card-head .seg-btn { padding: 3px 9px; font-size: 11px; }
-  #page-tension .page-inner > * { margin-bottom: 0; }
-  #page-tension .grid-2 { grid-template-rows: minmax(0, 1fr); min-height: 0; }
-  #page-tension .grid-2 > .card { min-height: 0; }
-  #page-tension .tension-three { min-height: 0; }
-  /* The heat grid keeps its numbers and drops the running commentary;
-     the note below the table carries the essentials. */
-  #page-tension .chart-card .trend-box { height: auto; min-height: 0; }
-  #page-tension .tension-view > section.card { display: flex; flex-direction: column; }
-  #page-tension .tension-view > section.card .table-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; }
-  /* The watch strip is a row of figures, not a table: let it size itself. */
-  #page-tension .tension-view.is-ew > .ew-watch { display: flex; flex-direction: column; }
-  #page-tension .tension-three .card { overflow: hidden; }
-  #page-tension .tension-three .bar-rows { overflow-y: auto; }
-
 }
 
 /* Narrow laptops: keep the header on one line and the subtitle off it. */
@@ -1511,14 +1277,12 @@ button.ew-heat-name-cell:focus-visible { outline: 2px solid var(--accent); outli
 .table-scroll::-webkit-scrollbar-track,
 .state-list::-webkit-scrollbar-track { background: transparent; }
 
-/* Short laptop screens: the explainer is the first thing to go. */
+/* Short laptop screens: tighten header and hero padding. */
 @media (min-width: 1024px) and (max-height: 820px) {
-  #page-overview .signals-note { display: none; }
   .brand-copy span { display: none; }
   .hero-head { padding: 9px 14px 6px; }
   .page { padding: 8px 0 10px; }
 }
-#page-analysis { padding-top: 0; }
 #page-analysis { padding-top: 0; }
 #page-analysis .page-inner { height: auto; }
 
