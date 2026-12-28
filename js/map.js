@@ -315,16 +315,14 @@ loadGeoJson(GEOJSON_SOURCES)
       }
     }).addTo(map);
 
-    // Frame the map on Nigeria's extent, then paint once the layer exists
-    // so the ramp and its legend span the real maximum.
+    // Slight padding around Nigeria's extent gives coastal labels (Rivers,
+    // Bayelsa, Akwa Ibom, Lagos) and Sokoto breathing room from the map
+    // edge so they aren't clipped or dropped on shorter laptop screens.
     fitBoundsRobust(nationalBounds());
     refreshMap();
   })
   .catch(() => { /* loadGeoJson already surfaced the error banner */ });
 
-// The home frame: Nigeria's extent plus a small pad, so coastal labels have
-// room from the map edge. Charts use it to zoom back out when a zone pick
-// is cleared.
 function nationalBounds() {
   return geoLayer ? geoLayer.getBounds().pad(0.04) : null;
 }
@@ -409,7 +407,12 @@ function layoutStateLabels() {
   geoLayer.eachLayer(layer => {
     const name = canonicalState(layer.feature.properties.shapeName);
     const count = mapData().stateIncidents[name] || 0;
-    const pt = map.latLngToContainerPoint(layer.getBounds().getCenter());
+    // Leaflet anchors a permanent 'center' tooltip at layer.getCenter()
+    // (polygon centroid), not getBounds().getCenter(); using the same anchor
+    // here keeps collision checks aligned with where the label actually draws.
+    const anchor = typeof layer.getCenter === 'function'
+      ? layer.getCenter() : layer.getBounds().getCenter();
+    const pt = map.latLngToContainerPoint(anchor);
     cands.push({ layer: layer, name: name, count: count,
                  x: pt.x, y: pt.y, w: 0, h: 0 });
   });
@@ -423,11 +426,12 @@ function layoutStateLabels() {
   };
   const south = c => isSouthernState(c.name) ? 1 : 0;
   // Southern states claim their space before the north, and within the
-  // coast the tightest state picks first: the smallest outline has the
-  // fewest positions open to it, while Lagos or Oyo can shift a little.
+  // coast busier states pick first (breaking ties by smallest outline):
+  // that way a high-incident state like Rivers isn't boxed out or dropped
+  // in favour of lower-count neighbours, while tight states still win ties.
   cands.sort((a, b) => {
     if (south(a) !== south(b)) return south(b) - south(a);
-    if (south(a)) return area(a) - area(b) || b.count - a.count;
+    if (south(a)) return b.count - a.count || area(a) - area(b) || a.name.localeCompare(b.name);
     return b.count - a.count || area(b) - area(a) || a.name.localeCompare(b.name);
   });
 
@@ -438,11 +442,10 @@ function layoutStateLabels() {
     if (left < 2 || right > box.width - 2 ||
         top < 2 || bottom > box.height - 2) return false;
     if (!inside(x, y, w, h)) return false;
-    // Five pixels of separation: labels that merely touched (Lagos/Ogun,
-    // Bayelsa/Rivers) read as one run-on name, so a clear gap is required.
-    // Whatever is actually drawn is re-measured and thinned out once every
-    // label is in place.
-    const GAP = 5;
+    // Three pixels of separation keeps neighbouring labels visually distinct
+    // without squeezing crowded southern states off the map. Whatever is
+    // actually drawn is re-measured and thinned out once every label is placed.
+    const GAP = 3;
     return !placed.some(p => left < p.right + GAP && p.left < right + GAP &&
                              top < p.bottom + GAP && p.top < bottom + GAP);
   };
