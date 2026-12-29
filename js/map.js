@@ -308,14 +308,9 @@ loadGeoJson(GEOJSON_SOURCES)
   .catch(() => { /* loadGeoJson already surfaced the error banner */ });
 
 function nationalBounds() {
-  if (!geoLayer) return null;
-  const b = geoLayer.getBounds().pad(0.04);
-  // Extra southern ocean margin so coastal callout labels (Lagos, Bayelsa,
-  // Rivers, Akwa Ibom) sit cleanly inside the frame without clipping.
-  return L.latLngBounds(
-    [b.getSouth() - 0.36, b.getWest()],
-    [b.getNorth(), b.getEast()]
-  );
+  // Tight 1% margin so Nigeria fills the map canvas edge-to-edge without
+  // clipping the outer white border stroke on Sokoto, Borno, or Bayelsa.
+  return geoLayer ? geoLayer.getBounds().pad(0.01) : null;
 }
 
 // The map follows every chart and card, not just the slicers: it reads the

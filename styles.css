@@ -370,12 +370,11 @@ button, select, input { font: inherit; color: inherit; }
     radial-gradient(115% 88% at 50% -8%, #1C334D 0%, #101C2E 46%, #060B14 100%);
 }
 #map {
-  /* A frame near Nigeria's own ~1.2:1 shape, instead of a vw height that
-     left wide empty margins on a desktop box and clipped the country on a
-     short one. The floor keeps it usable on a phone. */
+  /* A frame matching Nigeria's ~1.22:1 shape so the country fills the
+     canvas edge-to-edge on stacked layouts too. */
   width: 100%; height: auto;
-  aspect-ratio: 1.45;
-  min-height: 300px; max-height: 640px;
+  aspect-ratio: 1.25;
+  min-height: 300px; max-height: 660px;
   border-radius: 11px;
 }
 #map-back {
@@ -569,7 +568,7 @@ canvas { max-width: 100%; }
 .overview-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
 @media (min-width: 1024px) {
   .overview-grid {
-    grid-template-columns: minmax(0, 1.3fr) minmax(400px, 1fr);
+    grid-template-columns: minmax(0, 1.12fr) minmax(400px, 1fr);
     align-items: stretch;
   }
 }
@@ -599,8 +598,8 @@ canvas { max-width: 100%; }
 /* Edge to edge: the card's own radius clips the map's corners. */
 .hero .map-wrap { padding: 0; }
 .hero #map {
-  height: auto; aspect-ratio: 1.45;
-  min-height: 300px; max-height: 640px;
+  height: auto; aspect-ratio: 1.25;
+  min-height: 300px; max-height: 660px;
   border-radius: 0;
 }
 .hero .map-error { margin: 0 10px; }
@@ -1248,7 +1247,7 @@ button.ew-heat-name-cell:focus-visible { outline: 2px solid var(--accent); outli
   }
   .overview-grid {
     height: auto;
-    grid-template-rows: clamp(360px, 60vh, 640px) auto;
+    grid-template-rows: clamp(380px, 63vh, 660px) auto;
     align-content: start;
   }
   .hero { display: flex; flex-direction: column; min-height: 0; }
